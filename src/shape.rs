@@ -68,7 +68,8 @@ impl HitRecord {
     }
 }
 
-pub trait Shape {
+// Send + Sync lets the scene be shared by reference across render threads.
+pub trait Shape: Send + Sync {
     fn hit(&self, ray: &Ray) -> Option<HitRecord>;
     fn transform(&self) -> Mat4;
 }
