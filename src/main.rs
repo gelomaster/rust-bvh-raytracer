@@ -1,7 +1,9 @@
+mod bench;
 mod camera;
 mod film;
 mod light;
 mod material;
+mod mesh_gen;
 mod obj_reader;
 mod plane;
 mod polymesh;
@@ -13,19 +15,40 @@ mod sphere;
 mod texture;
 mod triangle;
 
+use std::error::Error;
+use std::time::Instant;
+
 use glam::{Mat4, Vec3};
 
 use camera::Camera;
 use film::Film;
 use light::PointLight;
 use material::Material;
-use render::render;
+use render::render_tiled;
 use scene::Scene;
 use sphere::Sphere;
 use texture::Texture;
 
 const WIDTH: u32 = 1024;
 const HEIGHT: u32 = 768;
+const DEFAULT_TILE: u32 = 32;
+
+const USAGE: &str = "\
+Usage:
+  renderer [earth] [--threads N] [--tile PX]
+      Render the textured Earth scene (needs earth-map.jpg) with N threads
+      (default: all cores).
+
+  renderer bench [--threads 1,2,4,8] [--tris 1000,5000,10000]
+                 [--obj a.obj,b.obj] [--size 400x300] [--runs 3]
+                 [--tile 32] [--csv bench_results.csv] [--save]
+      Time the tiled renderer for each thread count on each scene and check
+      that every image matches the single-threaded reference.
+      --tris makes tessellated-sphere scenes with those triangle counts.
+      --obj adds OBJ models (e.g. the car meshes), auto-scaled to fit.
+      --save writes the reference image of each scene as bench_<scene>.png.
+
+Always build with --release, e.g.  cargo run --release -- bench";
 
 fn make_scene() -> Scene {
     // Black space background. Stars are generated in render.rs.
@@ -70,7 +93,73 @@ fn make_scene() -> Scene {
     scene
 }
 
-fn main() -> Result<(), image::ImageError> {
+/// Tiny `--flag value` parser so we do not need an extra dependency.
+struct Args {
+    command: String,
+    flags: Vec<(String, Option<String>)>,
+}
+
+impl Args {
+    fn parse() -> Result<Self, String> {
+        let mut raw = std::env::args().skip(1).peekable();
+        let command = match raw.peek() {
+            Some(a) if !a.starts_with("--") => raw.next().unwrap(),
+            _ => "earth".to_string(),
+        };
+
+        let mut flags = Vec::new();
+        while let Some(flag) = raw.next() {
+            if !flag.starts_with("--") {
+                return Err(format!("Unexpected argument: {flag}"));
+            }
+            let value = match raw.peek() {
+                Some(v) if !v.starts_with("--") => raw.next(),
+                _ => None,
+            };
+            flags.push((flag[2..].to_string(), value));
+        }
+
+        Ok(Self { command, flags })
+    }
+
+    fn get(&self, name: &str) -> Option<&str> {
+        self.flags
+            .iter()
+            .find(|(f, _)| f == name)
+            .map(|(_, v)| v.as_deref().unwrap_or(""))
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.get(name).is_some()
+    }
+
+    fn list<T: std::str::FromStr>(&self, name: &str, default: Vec<T>) -> Result<Vec<T>, String> {
+        match self.get(name) {
+            None => Ok(default),
+            Some(v) => v
+                .split(',')
+                .filter(|s| !s.is_empty())
+                .map(|s| s.trim().replace('_', "").parse::<T>().map_err(|_| format!("Bad value for --{name}: {s}")))
+                .collect(),
+        }
+    }
+
+    fn one<T: std::str::FromStr>(&self, name: &str, default: T) -> Result<T, String> {
+        match self.get(name) {
+            None => Ok(default),
+            Some(v) => v.parse().map_err(|_| format!("Bad value for --{name}: {v}")),
+        }
+    }
+}
+
+fn all_cores() -> usize {
+    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+}
+
+fn run_earth(args: &Args) -> Result<(), Box<dyn Error>> {
+    let threads = args.one("threads", all_cores())?;
+    let tile = args.one("tile", DEFAULT_TILE)?;
+
     let scene = make_scene();
     let aspect = WIDTH as f32 / HEIGHT as f32;
 
@@ -85,10 +174,66 @@ fn main() -> Result<(), image::ImageError> {
 
     let mut film = Film::new(WIDTH, HEIGHT);
 
-    println!("Rendering final textured Earth scene...");
-    render(&camera, &scene, &mut film);
+    println!("Rendering final textured Earth scene on {threads} thread(s), {tile}px tiles...");
+    let start = Instant::now();
+    render_tiled(&camera, &scene, &mut film, threads, tile);
+    println!("Render time: {:.3} s", start.elapsed().as_secs_f64());
+
     film.save("earth_final.png")?;
     println!("Saved earth_final.png");
 
     Ok(())
+}
+
+fn run_bench(args: &Args) -> Result<(), Box<dyn Error>> {
+    let (width, height) = match args.get("size") {
+        None => (400, 300),
+        Some(s) => {
+            let (w, h) = s.split_once('x').ok_or("--size must look like 640x480")?;
+            (w.parse()?, h.parse()?)
+        }
+    };
+
+    let obj_files: Vec<String> = args.list("obj", Vec::new())?;
+    // If only OBJ files are given, skip the default sphere scenes.
+    let default_tris = if obj_files.is_empty() { vec![1_000, 5_000, 10_000] } else { Vec::new() };
+
+    let config = bench::BenchConfig {
+        width,
+        height,
+        threads: args.list("threads", vec![1, 2, 4, 8])?,
+        triangle_counts: args.list("tris", default_tris)?,
+        obj_files,
+        runs: args.one("runs", 3)?,
+        tile_size: args.one("tile", DEFAULT_TILE)?,
+        csv_path: args.one("csv", "bench_results.csv".to_string())?,
+        save_images: args.has("save"),
+    };
+
+    let rows = bench::run(&config)?;
+    if rows.iter().any(|r| !r.matches_reference) {
+        return Err("A tiled render did not match the single-threaded reference".into());
+    }
+    Ok(())
+}
+
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("Error: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let args = Args::parse().map_err(|e| format!("{e}\n\n{USAGE}"))?;
+
+    match args.command.as_str() {
+        "earth" => run_earth(&args),
+        "bench" => run_bench(&args),
+        "help" => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        other => Err(format!("Unknown command: {other}\n\n{USAGE}").into()),
+    }
 }

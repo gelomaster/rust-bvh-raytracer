@@ -6,3 +6,4 @@ edition = "2024"
 [dependencies]
 glam = "0.33.6"
 image = "0.25"
+rayon = "1"
