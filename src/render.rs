@@ -8,6 +8,12 @@ use crate::scene::Scene;
 use crate::shape::HitRecord;
 
 pub fn shade_pixel(hit: &HitRecord, scene: &Scene, camera_position: Vec3) -> Vec3 {
+    shade_pixel_with(hit, scene, camera_position, true)
+}
+
+/// Same as `shade_pixel`, with an option to skip shadow rays. The interactive
+/// viewer turns shadows off while the camera is moving.
+pub fn shade_pixel_with(hit: &HitRecord, scene: &Scene, camera_position: Vec3, shadows: bool) -> Vec3 {
     // Textured objects get their diffuse color from the image.
     // Non-textured objects keep using Material.diffuse.
     let diffuse_color = if let Some(texture_id) = hit.texture_id {
@@ -27,7 +33,7 @@ pub fn shade_pixel(hit: &HitRecord, scene: &Scene, camera_position: Vec3) -> Vec
         let light_direction = to_light.normalize();
 
         // Hard shadow test.
-        if scene.is_shadowed(hit.point, hit.normal, light.position) {
+        if shadows && scene.is_shadowed(hit.point, hit.normal, light.position) {
             continue;
         }
 
@@ -201,7 +207,7 @@ pub fn render_tiled(camera: &Camera, scene: &Scene, film: &mut Film, threads: us
     }
 }
 
-fn vec3_to_rgb(color: Vec3) -> Rgb<u8> {
+pub fn vec3_to_rgb(color: Vec3) -> Rgb<u8> {
     let r = color.x.clamp(0.0, 1.0);
     let g = color.y.clamp(0.0, 1.0);
     let b = color.z.clamp(0.0, 1.0);

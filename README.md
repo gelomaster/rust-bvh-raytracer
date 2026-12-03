@@ -12,6 +12,7 @@ cargo run --release                    # Earth scene, all cores (needs earth-map
 cargo run --release -- earth --threads 4 --tile 16
 cargo run --release -- bench           # thread/triangle benchmark
 cargo run --release -- garage          # hero image: both cars in the garage
+cargo run --release -- explore         # fly the camera around the garage live
 cargo run --release -- help
 cargo test --release
 ```
@@ -92,6 +93,48 @@ grilles, trim), `glass` (opaque tinted windows) and `lamp` (head/tail lights).
 
 Render times on a 4-core cloud machine with brute force (no BVH), 10k cars:
 384x216 in about 34 s, 1280x720 in about 6-7 minutes. A good before/after BVH comparison.
+
+Pick a camera with the viewer below, then pass it to `garage`:
+
+```sh
+cargo run --release -- garage --eye 0.33,1.25,6.71 --target -2.36,0.97,5.40 --fov 40 \
+    --detail 50000 --size 1920x1080 --out hero.png
+```
+
+### Interactive viewer (`src/viewer.rs`)
+
+```sh
+cargo run --release -- explore                       # 960x540 window, 10k cars
+cargo run --release -- explore --size 1280x720 --detail 50000
+```
+
+| Key | Action |
+|---|---|
+| W A S D | move (hold Shift to go faster) |
+| Q / E | down / up |
+| mouse drag or arrow keys | look around |
+| scroll wheel or Z / X | zoom (field of view) |
+| R | reset to the hero camera |
+| P | print the camera as a `garage` command and save it to `camera.txt` |
+| Enter | save the current window as `explore_N.png` |
+| Esc | quit |
+
+While the camera moves, frames are traced at low resolution without
+shadows and drawn with big pixels; the pixel size adapts so each frame takes
+about 60 ms. When the camera stops for 0.15 s, a background thread sharpens
+the image: first half resolution with shadows, then full resolution (the
+same shading as `garage`). Moving again cancels the sharpening at the next
+16 px tile. The window title shows which pass is running and its progress.
+On a 4-core machine with the 10k cars, the half-res pass takes about 6 s and
+full res about 20 s at 960x540.
+
+To be usable without the BVH, the viewer wraps each mesh in a single
+bounding-box test (`garage::BoundedMesh`), so rays that miss a car or prop skip
+its triangles. It is one box per mesh, not a hierarchy. `garage` and `bench`
+do not use it, so they stay brute force for the BVH comparison.
+
+The window uses the `minifb` crate (default `viewer` feature). On a machine
+without a display, build with `--no-default-features`.
 
 ### Converting the car models (`tools/convert_car.py`)
 
