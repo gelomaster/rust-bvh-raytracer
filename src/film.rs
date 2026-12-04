@@ -36,6 +36,17 @@ impl Film {
         *self.image.get_pixel(x, y)
     }
 
+    /// Number of pixels that differ between two films of the same size.
+    /// Used to check that two renderers produce identical images.
+    pub fn diff_count(&self, other: &Film) -> usize {
+        assert_eq!((self.width, self.height), (other.width, other.height));
+        self.image
+            .pixels()
+            .zip(other.image.pixels())
+            .filter(|(a, b)| a != b)
+            .count()
+    }
+
     /// Saves the film as an image file.
     pub fn save<P: AsRef<Path>>(&self, filename: P) -> ImageResult<()> {
         self.image.save(filename)
