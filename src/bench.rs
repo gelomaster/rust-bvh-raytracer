@@ -22,6 +22,7 @@ use crate::plane::Plane;
 use crate::polymesh::PolyMesh;
 use crate::render::{render, render_tiled};
 use crate::scene::Scene;
+use crate::shape::Shape;
 
 pub struct BenchConfig {
     pub width: u32,
@@ -87,7 +88,11 @@ fn bench_scene(mesh: PolyMesh) -> Scene {
         Material::lambert(Vec3::splat(0.6)),
     ));
     scene.add_light(PointLight::new(Vec3::new(-3.0, 4.0, 4.0), Vec3::ONE, 0.85));
-    scene.add_light(PointLight::new(Vec3::new(4.0, 2.0, 2.0), Vec3::new(0.6, 0.7, 1.0), 0.25));
+    scene.add_light(PointLight::new(
+        Vec3::new(4.0, 2.0, 2.0),
+        Vec3::new(0.6, 0.7, 1.0),
+        0.25,
+    ));
     scene
 }
 
@@ -109,7 +114,10 @@ fn median(mut times: Vec<Duration>) -> Duration {
 pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
     let mut scenes: Vec<(String, PolyMesh)> = Vec::new();
     for &n in &config.triangle_counts {
-        scenes.push((format!("sphere_{n}"), uv_sphere_with_triangles(n, Mat4::IDENTITY, mesh_material())));
+        scenes.push((
+            format!("sphere_{n}"),
+            uv_sphere_with_triangles(n, Mat4::IDENTITY, mesh_material()),
+        ));
     }
     for path in &config.obj_files {
         let name = std::path::Path::new(path)
@@ -128,11 +136,23 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
         config.height,
         config.tile_size,
         config.runs,
-        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
+        std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1),
     );
 
     for (name, mesh) in scenes {
         let triangles = mesh.triangles().len();
+        let brute_mesh = PolyMesh::new(
+            mesh.vertices().to_vec(),
+            mesh.normals().to_vec(),
+            mesh.triangles().to_vec(),
+            mesh.transform(),
+            mesh_material(),
+        )
+        .without_bvh();
+
+        let brute_scene = bench_scene(brute_mesh);
         let scene = bench_scene(mesh);
 
         println!("\n== {name}: {triangles} triangles ==");
@@ -142,7 +162,10 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
         let start = Instant::now();
         render(&camera, &scene, &mut reference);
         let serial_time = start.elapsed();
-        println!("  serial reference      {:>9.3} s", serial_time.as_secs_f64());
+        println!(
+            "  serial reference      {:>9.3} s",
+            serial_time.as_secs_f64()
+        );
 
         if config.save_images {
             reference.save(format!("bench_{name}.png"))?;
@@ -153,6 +176,8 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
         for &threads in &config.threads {
             let mut times = Vec::new();
             let mut matches = true;
+            let mut brute_times = Vec::new();
+            let mut bvh_diff_pixels = 0;
 
             for _ in 0..config.runs.max(1) {
                 let mut film = Film::new(config.width, config.height);
@@ -160,9 +185,31 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
                 render_tiled(&camera, &scene, &mut film, threads, config.tile_size);
                 times.push(start.elapsed());
                 matches &= film.diff_count(&reference) == 0;
+                let mut brute_film = Film::new(config.width, config.height);
+                let start = Instant::now();
+                render_tiled(
+                    &camera,
+                    &brute_scene,
+                    &mut brute_film,
+                    threads,
+                    config.tile_size,
+                );
+                brute_times.push(start.elapsed());
+
+                bvh_diff_pixels = bvh_diff_pixels.max(film.diff_count(&brute_film));
             }
 
             let med = median(times);
+            let brute_med = median(brute_times);
+            let bvh_speedup = brute_med.as_secs_f64() / med.as_secs_f64();
+
+            println!(
+                "  {threads} thread(s): brute force {:.3} s, BVH {:.3} s, \
+     BVH speedup {:.2}x, {bvh_diff_pixels} differing pixels",
+                brute_med.as_secs_f64(),
+                med.as_secs_f64(),
+                bvh_speedup,
+            );
             // Speedup is relative to the tiled renderer on 1 thread if that
             // was measured, otherwise to the serial reference.
             let base = *one_thread_time.get_or_insert(if threads == 1 { med } else { serial_time });
@@ -171,7 +218,11 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
             println!(
                 "  {threads:>2} thread(s)          {:>9.3} s   speedup {speedup:>5.2}x   {}",
                 med.as_secs_f64(),
-                if matches { "image matches" } else { "IMAGE DIFFERS" },
+                if matches {
+                    "image matches"
+                } else {
+                    "IMAGE DIFFERS"
+                },
             );
 
             rows.push(BenchRow {
@@ -186,7 +237,10 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
     }
 
     let mut csv = File::create(&config.csv_path)?;
-    writeln!(csv, "scene,triangles,threads,width,height,tile_size,median_seconds,speedup,matches_reference")?;
+    writeln!(
+        csv,
+        "scene,triangles,threads,width,height,tile_size,median_seconds,speedup,matches_reference"
+    )?;
     for r in &rows {
         writeln!(
             csv,
