@@ -89,6 +89,17 @@ impl PolyMesh {
 }
 
 impl Shape for PolyMesh {
+    fn triangle_tests(&self, ray: &Ray) -> u64 {
+        let local_ray = Ray::new(
+            self.inverse_transform.transform_point3(ray.origin()),
+            self.inverse_transform.transform_vector3(ray.direction()),
+        );
+        match &self.bvh {
+            Some(bvh) => bvh.triangle_tests(&local_ray, &self.vertices, &self.triangles),
+            None => self.triangles.len() as u64,
+        }
+    }
+
     fn hit(&self, ray: &Ray) -> Option<HitRecord> {
         // Transform world-space ray into mesh local space.
         let local_origin = self.inverse_transform.transform_point3(ray.origin());

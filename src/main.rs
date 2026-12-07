@@ -59,14 +59,14 @@ Usage:
 
   renderer garage [--threads N] [--tile PX] [--size 1280x720]
                   [--detail full|10000|50000] [--out garage.png]
-                  [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast] [--no-bvh] [--time-limit SECS]
+                  [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast] [--no-bvh]
+  renderer heatmap [--no-bvh] [--detail full] [--size 1280x720] [--out heatmap.png]
       Render the hero image: both cars in the garage. --detail picks the
       model folder under models/<car>/ (default full, the original cars;
       10000 and 50000 are simplified copies).
       --spp sets rays per pixel for antialiasing and soft shadows (rounded
       down to a square: 1, 4, 9, 16, 25...). --fast renders the quick
       preview look (1 ray per pixel, hard shadows, no reflections).
-      --time-limit stops after SECS and leaves unfinished pixels dark (equal-time comparison).
       --no-bvh tests every triangle (brute force), for before/after timing;
       use it with --fast --detail 10000 or it takes hours.
       --eye/--target/--fov set the camera (the explore viewer prints these).
@@ -285,27 +285,64 @@ fn run_garage(args: &Args) -> Result<(), Box<dyn Error>> {
     let mut film = Film::new(width, height);
     println!("Rendering {width}x{height} on {threads} thread(s), {tile}px tiles...");
     let start = Instant::now();
-    match args.get("time-limit") {
-        Some(limit) => {
-            let limit: f64 = limit.parse().map_err(|_| "--time-limit must be a number of seconds")?;
-            let done = render::render_tiled_until(
-                &camera, &scene, &mut film, threads, tile, std::time::Duration::from_secs_f64(limit),
-            );
-            println!(
-                "Time limit {limit} s: finished {:.2}% of the pixels in {:.3} s",
-                done * 100.0,
-                start.elapsed().as_secs_f64()
-            );
-        }
-        None => {
-            render_tiled(&camera, &scene, &mut film, threads, tile);
-            println!("Render time: {:.3} s", start.elapsed().as_secs_f64());
-        }
-    }
+    render_tiled(&camera, &scene, &mut film, threads, tile);
+    println!("Render time: {:.3} s", start.elapsed().as_secs_f64());
 
     film.save(&out)?;
     println!("Saved {out}");
     Ok(())
+}
+
+/// Cost heatmap: for each pixel, how many ray-triangle tests the camera ray
+/// needs, with the BVH or brute force (`--no-bvh`). Same camera as `garage`.
+/// Colors use a log scale from 1 to 1,000,000 tests so both images compare.
+fn run_heatmap(args: &Args) -> Result<(), Box<dyn Error>> {
+    let detail = args.one("detail", "full".to_string())?;
+    let out = args.one("out", "heatmap.png".to_string())?;
+    let (width, height) = parse_size(args, (1280, 720))?;
+    let mode = if args.has("no-bvh") { garage::MeshMode::BruteForce } else { garage::MeshMode::Bvh };
+    let (scene, info) = garage::make_garage_scene(&detail, mode)?;
+    let camera = garage::garage_camera(width, height, garage::DEFAULT_EYE, garage::DEFAULT_TARGET, garage::DEFAULT_FOV);
+
+    let mut film = Film::new(width, height);
+    let (mut total, mut most, mut least) = (0u64, 0u64, u64::MAX);
+    for y in 0..height {
+        for x in 0..width {
+            let s = (x as f32 + 0.5) / width as f32;
+            let t = 1.0 - (y as f32 + 0.5) / height as f32;
+            let ray = camera.ray(s, t);
+            let tests: u64 = scene.shapes.iter().map(|shape| shape.triangle_tests(&ray)).sum();
+            total += tests;
+            most = most.max(tests);
+            least = least.min(tests);
+            film.set_pixel(x, y, heat_color(tests));
+        }
+    }
+    println!(
+        "{} triangles: ray-triangle tests per camera ray: mean {:.0}, min {least}, max {most}",
+        info.car_triangles + info.prop_triangles,
+        total as f64 / (width * height) as f64
+    );
+    film.save(&out)?;
+    println!("Saved {out}");
+    Ok(())
+}
+
+/// Log-scale color for a test count: 1 test is near black, 1,000,000 is
+/// bright yellow, through red and orange (one warm ramp).
+fn heat_color(tests: u64) -> image::Rgb<u8> {
+    let f = ((tests.max(1) as f32).log10() / 6.0).clamp(0.0, 1.0);
+    let stops = [(0.0, [12.0, 10.0, 20.0]), (0.35, [120.0, 28.0, 60.0]), (0.65, [230.0, 90.0, 40.0]), (1.0, [255.0, 235.0, 120.0])];
+    let mut c = stops[stops.len() - 1].1;
+    for w in stops.windows(2) {
+        let ((a, ca), (b, cb)) = (w[0], w[1]);
+        if f <= b {
+            let k = (f - a) / (b - a);
+            c = [0, 1, 2].map(|i| ca[i] + (cb[i] - ca[i]) * k);
+            break;
+        }
+    }
+    image::Rgb(c.map(|v| v.round() as u8))
 }
 
 fn run_bench(args: &Args) -> Result<(), Box<dyn Error>> {
@@ -358,6 +395,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         "earth" => run_earth(&args),
         "bench" => run_bench(&args),
         "garage" => run_garage(&args),
+        "heatmap" => run_heatmap(&args),
         "explore" => run_explore(&args),
         "help" => {
             println!("{USAGE}");

@@ -113,8 +113,8 @@ All images are full resolution in `images/`, rendered by the commands in
 
 | | |
 |---|---|
-| ![Equal time, brute force](images/equal_time_brute_force.png) | ![Equal time, BVH](images/equal_time_bvh.png) |
-| **Same camera, same 127 s, brute force:** the full-detail hero scene (1280x720, 16 rays per pixel, 219,276 triangles) got 0.21% of its pixels done (the top-left strip) | **Same camera, same 127 s, BVH:** the whole image, finished in 126.7 s (`garage --time-limit 126.7 --no-bvh` vs `garage`) |
+| ![Heatmap, brute force](images/heatmap_brute_force.png) | ![Heatmap, BVH](images/heatmap_bvh.png) |
+| **Brute force:** every camera ray tests all 219,690 triangles (`renderer heatmap --no-bvh`) | **BVH:** 23 tests per ray on average, at most 393 (`renderer heatmap`). Log color scale from 1 (black) to 1,000,000 (yellow) tests; the rendered image is identical |
 
 ![BVH boxes](images/bvh_boxes.png)
 
