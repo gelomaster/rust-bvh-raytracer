@@ -88,9 +88,9 @@ def main(hero, out):
         x1, y1 = allp.max(0) + width * 0.03
         panels.append((img.crop((int(x0), int(y0), int(x1), int(y1))), len(boxes)))
     pw, ph = panels[0][0].size
-    sheet = Image.new("RGB", (pw * len(panels) + 20 * (len(panels) - 1), ph), "white")
+    sheet = Image.new("RGB", (pw, ph * len(panels) + 20 * (len(panels) - 1)), "white")
     for i, (p, n) in enumerate(panels):
-        sheet.paste(p.resize((pw, ph)), (i * (pw + 20), 0))
+        sheet.paste(p.resize((pw, ph)), (0, i * (ph + 20)))
         print(f"depth {LEVELS[i]}: {n} boxes")
     sheet.save(out)
     print("Wrote", out)
