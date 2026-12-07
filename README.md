@@ -1,23 +1,119 @@
-# CS 116A Final Project: Accelerated Ray Tracing
+# CS 116A Final Project: Accelerated Ray Tracing of a Two-Car Scene
 
-Angelo Abellan and Noah Park. Rust ray tracer with BVH acceleration and
-tile-based multithreading.
+Angelo Abellan and Noah Park. Project F from the handout: a BVH and tile-based
+multithreading for our Rust ray tracer, measured on scenes from 1k to 1M
+triangles, with a hero image of a 2020 Subaru WRX STI and a 2000 Acura
+Integra in a garage.
 
-## Running
+**Video:** _link to be added_ · **Poster:** [`poster/poster.pdf`](poster/poster.pdf)
 
-Always use `--release`; debug builds are 10-50x slower.
+![Hero image](images/hero.png)
+
+_Hero image: 1920x1080, 64 rays per pixel, 219,276 car triangles, 19.8 min on a 4-core cloud VM._
+
+## Who built what
+
+| | Angelo Abellan | Noah Park |
+|---|---|---|
+| Core | Tile-based multithreaded renderer, benchmark harness and charts | AABBs, ray-box (slab) test, BVH build and traversal, BVH integration into `PolyMesh` |
+| Validation | Tiled == single-threaded test for every thread count and tile size | BVH == brute-force tests and the per-scene pixel check in `bench` |
+| Scene | Car model conversion, materials and textures, garage scene, lighting, distributed ray tracing for the hero image, interactive viewer | |
+| Shared | Final scene and camera, comparison images, poster, README, video | Final scene and camera, comparison images, poster, README, video |
+
+## Lectures this builds on
+
+- **Bounding volume hierarchies:** AABBs, the slab test, median-split BVH (`aabb.rs`, `bvh.rs`).
+- **Meshes and mesh rendering:** OBJ loading, Möller-Trumbore triangles, smooth vertex normals (`obj_reader.rs`, `triangle.rs`, `polymesh.rs`).
+- **Texture mapping:** per-vertex UVs, bilinear sRGB texture lookup, alpha cut-outs (`texture.rs`, `polymesh.rs`).
+- **Sampling and distributed ray tracing:** jittered antialiasing, area-light soft shadows, glossy reflections, ambient occlusion (`render.rs`).
+- **Refraction and Fresnel:** Schlick reflectance on paint, metal, floor and thin glass (`render.rs`).
+- Multithreading (rayon tiles) for speed (`render.rs`).
+
+## Where the technique lives
+
+| What | File and function |
+|---|---|
+| Ray vs box (slab test) | `src/aabb.rs` `Aabb::hit` |
+| BVH build (median split) and traversal | `src/bvh.rs` `Bvh::build`, `Node::build`, `Node::trace` |
+| BVH inside meshes, brute-force switch | `src/polymesh.rs` `PolyMesh::new`, `hit`, `without_bvh` |
+| Tile-parallel renderer | `src/render.rs` `make_tiles`, `render_tiled`, `trace_pixel` |
+| Benchmarks and BVH vs brute-force check | `src/bench.rs` `run` |
+| Distributed ray tracing (AA, soft shadows, Fresnel, glass) | `src/render.rs` `trace_pixel`, `radiance_with`, `direct_light`, `fresnel` |
+| Hero scene, materials, lights | `src/garage.rs` |
+| Charts | `tools/plot_bench.py` |
+
+## Build and run (from a clean clone)
+
+Needs Rust (stable, edition 2024). Always use `--release`; debug builds are 10-50x slower.
 
 ```sh
-cargo run --release                    # Earth scene, all cores (needs earth-map.jpg)
-cargo run --release -- earth --threads 4 --tile 16
-cargo run --release -- bench           # thread/triangle benchmark
-cargo run --release -- garage          # hero image: both cars in the garage
-cargo run --release -- explore         # fly the camera around the garage live
-cargo run --release -- help
-cargo test --release
+git clone https://github.com/gelomaster/rust-bvh-raytracer
+cd rust-bvh-raytracer
+cargo test --release                      # unit tests, incl. BVH == brute force
+cargo run --release -- garage --out hero.png   # hero image, ~2 min at 1280x720
+cargo run --release -- bench              # thread / triangle benchmark
+cargo run --release -- explore            # fly the camera around the garage live
+cargo run --release -- help               # every command and flag
 ```
 
-## Multithreaded tile rendering (`src/render.rs`)
+The `explore` window uses the `minifb` crate (default `viewer` feature); on a
+machine without a display, build with `--no-default-features`.
+
+## Results
+
+Measured with `renderer bench` (command in [Benchmarking](#benchmarking-srcbenchrs-angelo)).
+Conditions: 800x600, 1 ray per pixel, 2 point lights with shadow rays, a
+ground plane, 32 px tiles, median of 3 runs, on a cloud VM with a 4-core
+Intel Xeon at 2.1 GHz (so 8 threads oversubscribe the cores). Raw data:
+[`results/bench_results_cloud_4core.csv`](results/bench_results_cloud_4core.csv),
+log: [`results/bench_log_cloud_4core.txt`](results/bench_log_cloud_4core.txt).
+
+| Scene | Triangles | BVH build | Brute force, 1 thread | BVH, 1 thread | BVH speedup | BVH, 4 threads | Thread speedup (4) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Sphere | 960 | 0.0001 s | 9.37 s | 0.272 s | 34x | 0.084 s | 3.2x |
+| Sphere | 10,200 | 0.002 s | 83.95 s | 0.427 s | 197x | 0.114 s | 3.8x |
+| Sphere | 100,488 | 0.023 s | skipped | 0.587 s | | 0.191 s | 3.1x |
+| Sphere | 1,002,000 | 0.347 s | skipped | 0.812 s | | 0.222 s | 3.7x |
+| Integra (full) | 24,766 | 0.039 s | skipped | 0.258 s | | 0.070 s | 3.7x |
+| STI (full) | 194,510 | 0.048 s | skipped | 0.411 s | | 0.124 s | 3.3x |
+
+- **BVH vs brute force:** every scene gives 0 differing pixels. Brute force
+  grows linearly with the triangle count (10x the triangles, 9x the time),
+  while the BVH time barely moves from 1k to 1M triangles (0.27 s to 0.81 s),
+  because each ray only visits about log2(n) boxes.
+- **Threads:** 2 threads give 1.6-2.0x and 4 threads 3.1-3.8x. 8 threads give
+  no more on this 4-core machine, which is expected; rerun on an 8-core
+  machine for the 8-thread point.
+- Brute force above 20,000 triangles is not timed (1M triangles would take
+  hours); those scenes are still checked BVH == brute force at 64x48.
+
+![BVH vs brute force](images/bench_bvh_vs_brute.png)
+![Thread speedup](images/bench_thread_speedup.png)
+
+On the hero scene, the BVH takes the garage with 10k-triangle cars
+(`garage --fast --detail 10000`, 1280x720, 1 ray per pixel, 4 threads) from
+423.6 s with brute force to 2.57 s with the BVH (165x), with identical pixels.
+
+## Images
+
+All images are full resolution in `images/`, rendered by the commands in
+`images/README.md`.
+
+| | |
+|---|---|
+| ![Before](images/before_brute_force.png) | ![After](images/after_bvh.png) |
+| **Before:** brute force, 423.6 s (1280x720, 1 ray per pixel, 23,736 triangles, 4 threads) | **After:** BVH, 2.57 s (165x faster), same camera, identical pixels |
+
+| | |
+|---|---|
+| ![Realism before](images/realism_before.png) | ![Realism after](images/realism_after.png) |
+| **Hero scene, base renderer:** 1 ray per pixel, hard point-light shadows, no reflections (`garage --fast`) | **Hero scene, distributed ray tracing:** 16 jittered rays per pixel, area-light soft shadows, Fresnel reflections, see-through glass, textures (`garage`) |
+| ![Bug](images/bug_torn_sti.png) | ![Fix](images/bug_fixed.png) |
+| **Bug:** the 10k-triangle STI was simplified 5% evenly across every part, so the 55k-triangle interior used up the budget and the body tore apart | **Fix:** `tools/convert_car.py` simplifies the hidden interior 6x harder (`part_ratios`), so the body keeps its shape at the same triangle count |
+
+## Implementation details
+
+### Multithreaded tile rendering (`src/render.rs`, Angelo)
 
 - `render` is the original single-threaded renderer, kept as the reference.
 - `render_tiled(camera, scene, film, threads, tile_size)` splits the image into
@@ -29,22 +125,28 @@ cargo test --release
 - Both paths call `trace_pixel`, so the output is bit-identical. The test
   `tiled_render_matches_single_threaded` checks this for several thread counts and
   tile sizes, including 1px tiles and one tile larger than the image.
-- `Shape` now requires `Send + Sync` so `&Scene` can be shared across threads.
-  New shapes (BVH nodes, etc.) must not use `Rc`/`RefCell`.
+- `Shape` requires `Send + Sync` so `&Scene` can be shared across threads.
 
-## Benchmarking (`src/bench.rs`)
+### Benchmarking (`src/bench.rs`, Angelo)
 
 ```sh
 cargo run --release -- bench \
-    --threads 1,2,4,8 --tris 1000,5000,10000 --size 400x300 --runs 3 --save
-cargo run --release -- bench --obj models/sti.obj,models/integra.obj
+    --threads 1,2,4,8 --tris 1000,10000,100000,1000000 \
+    --obj models/integra/full/all.obj,models/sti/full/all.obj \
+    --size 800x600 --runs 3 --csv results/bench_results.csv
+pip install matplotlib
+python tools/plot_bench.py results/bench_results.csv images --hardware "<your CPU, cores>"
 ```
 
-For each scene it renders the single-threaded reference once, then times
-`render_tiled` for each thread count (median of `--runs`), reports speedup
-vs. 1 thread, and checks that every image matches the reference pixel for pixel.
-Results go to `bench_results.csv` (`--csv` to change it). `--save` writes
-`bench_<scene>.png`.
+For each scene it times the BVH build, renders the single-threaded reference
+once, then times `render_tiled` for each thread count (median of `--runs`),
+reports speedup vs. 1 thread, and checks that every image matches the
+reference pixel for pixel. Each scene is also rendered brute force (no BVH)
+and compared with the BVH image; the run fails if any pixel differs. Brute
+force is timed only up to `--brute-max` triangles (default 20,000), because
+at 1M triangles it would take hours; larger scenes still get the BVH vs brute
+force image check at 64x48. Results go to the CSV (`--csv`), `--save` writes
+`bench_<scene>.png`, and `tools/plot_bench.py` draws the two charts.
 
 - `--tris` scenes are tessellated UV spheres (`src/mesh_gen.rs`) with the
   requested triangle count on a ground plane, with 2 lights and shadows.
@@ -52,23 +154,31 @@ Results go to `bench_results.csv` (`--csv` to change it). `--save` writes
   camera. The OBJ loader needs triangulated faces with vertex normals.
 - Speedup past the number of physical cores flattens out, so note the CPU
   core count (printed at the top) when reporting 8-thread results.
-- Without a BVH, every ray tests every triangle, so keep triangle counts small
-  for brute-force runs. 10k triangles at 400x300 takes ~15 s per frame on 1 thread, and the default `bench` run takes about 3 minutes on a 4-core machine.
 
-### Hooking in the BVH
+### BVH (`src/aabb.rs`, `src/bvh.rs`, `src/polymesh.rs`, Noah)
 
-`PolyMesh::hit` currently does a linear search over all triangles. A BVH
-built over the mesh triangles plugs in there without touching the
-renderer or benchmark code. To compare brute force against the BVH in the benchmark,
-add an accel option to `BenchConfig` and run each scene both ways; the existing
-`Film::diff_count` can do the BVH vs. brute-force image check.
+- `Aabb::hit` is the slab test (Kay and Kajiya): intersect the ray with the
+  three pairs of axis-aligned planes and keep the overlap of the three
+  `[t_near, t_far]` intervals.
+- `Bvh::build` makes one tree per mesh, in the mesh's local space. Each node
+  stores the box around its triangles. A node with more than 4 triangles is
+  split at the median triangle along the axis where the triangle centroids
+  spread the most (`select_nth_unstable_by`, so O(n) per level).
+- `Bvh::hit` walks the tree and skips any node whose box the ray misses or
+  enters beyond the closest hit found so far. Boxes are padded by a few ULPs so
+  rays along shared edges are not lost, and exact ties keep the lowest
+  triangle index, like the brute-force loop, so both give the same pixels.
+- `PolyMesh::new` builds the tree; `PolyMesh::without_bvh()` turns it off for
+  the brute-force comparison (`bench` and `garage --no-bvh`).
+- Tests: `bvh_matches_brute_force_on_a_transformed_mesh` (polymesh.rs) and the
+  tree tests in bvh.rs; `bench` checks every scene pixel for pixel.
 
-## Garage hero scene (`src/garage.rs`)
+### Garage hero scene (`src/garage.rs`, Angelo)
 
 ```sh
 cargo run --release -- garage                         # 1280x720, full-detail cars
-cargo run --release -- garage --detail 50000 --size 1920x1080 --out hero.png
-cargo run --release -- garage --detail 10000         # simplified cars (for brute-force comparisons)
+cargo run --release -- garage --size 1920x1080 --spp 64 --out images/hero.png
+cargo run --release -- garage --fast --detail 10000 --no-bvh   # brute force (slow)
 ```
 
 A two-car garage built from planes (floor, walls, ceiling, door) and box
@@ -86,8 +196,9 @@ headlights, license plates, interior, rims, tires) are in
 `models/<car>/textures/` and are mapped with the OBJ `vt` coordinates;
 transparent texels in badges and grille mesh cut holes in the surface.
 
-The hero render (`garage::hero_settings`) turns on features the Earth scene
-and the benchmarks leave off (`scene::RenderSettings`, defaults = original renderer):
+The hero render (`garage::hero_settings`) turns on distributed ray tracing
+features (Cook, Porter and Carpenter) that the Earth scene and the benchmarks
+leave off (`scene::RenderSettings`, defaults = original renderer):
 
 - **Antialiasing:** 16 jittered rays per pixel (`--spp`, rounded down to a square).
 - **Soft shadows:** the lights are rectangles (`PointLight::area`): a long one
@@ -124,10 +235,10 @@ Pick a camera with the viewer below, then pass it to `garage`:
 
 ```sh
 cargo run --release -- garage --eye 0.33,1.25,6.71 --target -2.36,0.97,5.40 --fov 40 \
-    --detail 50000 --size 1920x1080 --out hero.png
+    --size 1920x1080 --out hero.png
 ```
 
-### Interactive viewer (`src/viewer.rs`)
+### Interactive viewer (`src/viewer.rs`, Angelo)
 
 ```sh
 cargo run --release -- explore                       # 960x540 window, full-detail cars
@@ -155,10 +266,9 @@ pass and showing the running average. After 16 passes it has the same quality
 as `garage`. Moving again cancels the sharpening at the next 16 px tile. The
 window title shows which pass is running and how many rays per pixel are done.
 
-To be usable without the BVH, the viewer wraps each mesh in a single
-bounding-box test (`garage::BoundedMesh`), so rays that miss a car or prop skip
-its triangles. It is one box per mesh, not a hierarchy. `garage` and `bench`
-do not use it, so they stay brute force for the BVH comparison.
+The viewer also wraps each mesh's BVH in one world-space bounding box
+(`garage::BoundedMesh`), so rays that miss a car or prop skip it without
+transforming into its local space.
 
 The window uses the `minifb` crate (default `viewer` feature). On a machine
 without a display, build with `--no-default-features`.
@@ -185,6 +295,42 @@ With the BVH the full cars render about as fast as the simplified ones, so
 the body paint that the scene recolors. Only the STI's engine (hidden under
 the closed hood) is dropped; the interior stays because the windows are
 see-through now.
+
+## References
+
+1. T. L. Kay and J. T. Kajiya. "Ray Tracing Complex Scenes." *SIGGRAPH '86*
+   (Computer Graphics 20(4)), 1986. https://doi.org/10.1145/15886.15916
+   Used for: the slab test in `Aabb::hit` and the idea of testing a bounding
+   volume before the triangles inside it.
+2. J. Goldsmith and J. Salmon. "Automatic Creation of Object Hierarchies for
+   Ray Tracing." *IEEE Computer Graphics and Applications* 7(5), 1987.
+   https://doi.org/10.1109/MCG.1987.276983
+   Used for: building the hierarchy automatically from the mesh triangles
+   (one tree per mesh, boxes around child boxes).
+3. I. Wald, S. Boulos and P. Shirley. "Ray Tracing Deformable Scenes Using
+   Dynamic Bounding Volume Hierarchies." *ACM Transactions on Graphics* 26(1),
+   2007. https://doi.org/10.1145/1189762.1206075
+   Used for: the per-mesh BVH over triangles with a recursive build and
+   box-first traversal; their surface area heuristic build is the stretch
+   goal we did not implement (we split at the median).
+4. M. Pharr, W. Jakob and G. Humphreys. *Physically Based Rendering: From
+   Theory to Implementation*, 4th ed., MIT Press, 2023, chapter 7.
+   https://pbr-book.org/4ed/Primitives_and_Intersection_Acceleration
+   Used for: BVH node layout, leaf size, and padding boxes for floating-point
+   robustness.
+5. R. L. Cook, T. Porter and L. Carpenter. "Distributed Ray Tracing."
+   *SIGGRAPH '84* (Computer Graphics 18(3)), 1984.
+   https://doi.org/10.1145/964965.808590
+   Used for: jittered antialiasing, area-light soft shadows and blurred
+   reflections in the hero image.
+6. C. Schlick. "An Inexpensive BRDF Model for Physically-based Rendering."
+   *Computer Graphics Forum* 13(3), 1994.
+   https://doi.org/10.1111/1467-8659.1330233
+   Used for: the Fresnel term in `render::fresnel`.
+7. M. Garland and P. S. Heckbert. "Surface Simplification Using Quadric Error
+   Metrics." *SIGGRAPH '97*, 1997. https://doi.org/10.1145/258734.258849
+   Used for: the decimated 10k/50k car meshes (via the `fast-simplification`
+   package in `tools/convert_car.py`).
 
 ## Third-party assets
 

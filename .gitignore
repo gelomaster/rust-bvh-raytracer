@@ -2,3 +2,4 @@ target/
 .DS_Store
 *.png
 !models/*/textures/*.png
+!images/*.png

@@ -185,7 +185,7 @@ fn add_car_parts(
     car_dir: &Path,
     transform: Mat4,
     paint: Vec3,
-    bounded: bool,
+    mode: MeshMode,
 ) -> Result<usize, Box<dyn Error>> {
     let mut triangles = 0;
     let mut textures: HashMap<String, usize> = HashMap::new();
@@ -204,7 +204,7 @@ fn add_car_parts(
             mesh = mesh.with_texture(id);
         }
         triangles += mesh.triangles().len();
-        add_mesh(scene, mesh, bounded);
+        add_mesh(scene, mesh, mode);
     }
 
     Ok(triangles)
@@ -228,34 +228,44 @@ pub struct GarageInfo {
     pub prop_triangles: usize,
 }
 
+/// How the garage's meshes are intersected.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MeshMode {
+    /// Each mesh uses its BVH (the normal hero render).
+    Bvh,
+    /// Each mesh tests every triangle (`PolyMesh::without_bvh`), for the
+    /// brute-force half of the before/after timing (`garage --no-bvh`).
+    BruteForce,
+    /// BVH plus one bounding box per mesh around it (`BoundedMesh`), so rays
+    /// that miss a mesh skip it without touching its tree. The viewer uses this.
+    Bounded,
+}
+
 /// Builds the garage. `detail` picks the model folder: "full" or a
 /// decimated version such as "10000" or "50000" (see tools/convert_car.py).
-pub fn make_garage_scene(detail: &str) -> Result<(Scene, GarageInfo), Box<dyn Error>> {
-    build_garage(detail, false)
+pub fn make_garage_scene(detail: &str, mode: MeshMode) -> Result<(Scene, GarageInfo), Box<dyn Error>> {
+    build_garage(detail, mode)
 }
 
-/// Same garage, but every mesh is wrapped in a bounding box test
-/// (`BoundedMesh`) so rays that miss a mesh skip all its triangles.
-/// Only the interactive viewer uses this, so the hero render and the
-/// benchmarks stay pure brute force for the BVH comparison.
+/// The garage for the interactive viewer (`MeshMode::Bounded`).
 pub fn make_preview_scene(detail: &str) -> Result<(Scene, GarageInfo), Box<dyn Error>> {
-    build_garage(detail, true)
+    build_garage(detail, MeshMode::Bounded)
 }
 
-fn add_mesh(scene: &mut Scene, mesh: PolyMesh, bounded: bool) {
-    if bounded {
-        scene.add_shape(BoundedMesh::new(mesh));
-    } else {
-        scene.add_shape(mesh);
+fn add_mesh(scene: &mut Scene, mesh: PolyMesh, mode: MeshMode) {
+    match mode {
+        MeshMode::Bvh => scene.add_shape(mesh),
+        MeshMode::BruteForce => scene.add_shape(mesh.without_bvh()),
+        MeshMode::Bounded => scene.add_shape(BoundedMesh::new(mesh)),
     }
 }
 
-fn build_garage(detail: &str, bounded: bool) -> Result<(Scene, GarageInfo), Box<dyn Error>> {
+fn build_garage(detail: &str, mode: MeshMode) -> Result<(Scene, GarageInfo), Box<dyn Error>> {
     let mut scene = Scene::new(Vec3::new(0.02, 0.02, 0.025));
     let mut info = GarageInfo { car_triangles: 0, prop_triangles: 0 };
 
     add_room(&mut scene);
-    info.prop_triangles = add_props(&mut scene, bounded);
+    info.prop_triangles = add_props(&mut scene, mode);
 
     for car in &CARS {
         let mut dir = Path::new(MODEL_DIR).join(car.name).join(detail);
@@ -280,7 +290,7 @@ fn build_garage(detail: &str, bounded: bool) -> Result<(Scene, GarageInfo), Box<
 
         let car_dir = Path::new(MODEL_DIR).join(car.name);
         if dir.join("materials.txt").exists() {
-            info.car_triangles += add_car_parts(&mut scene, &dir, &car_dir, transform, car.paint, bounded)?;
+            info.car_triangles += add_car_parts(&mut scene, &dir, &car_dir, transform, car.paint, mode)?;
         } else {
             // Older conversions: five material groups.
             for part in ["body", "metal", "dark", "glass", "lamp"] {
@@ -290,7 +300,7 @@ fn build_garage(detail: &str, bounded: bool) -> Result<(Scene, GarageInfo), Box<
                 }
                 let mesh = load_obj(&path, transform, car_part_material(part, car.paint))?;
                 info.car_triangles += mesh.triangles().len();
-                add_mesh(&mut scene, mesh, bounded);
+                add_mesh(&mut scene, mesh, mode);
             }
         }
     }
@@ -340,12 +350,12 @@ fn add_room(scene: &mut Scene) {
 }
 
 /// Adds a box given its min and max corners in world space.
-fn add_box(scene: &mut Scene, bounded: bool, min: Vec3, max: Vec3, material: Material) -> usize {
-    add_mesh(scene, box_mesh(min, max, Mat4::IDENTITY, material), bounded);
+fn add_box(scene: &mut Scene, mode: MeshMode, min: Vec3, max: Vec3, material: Material) -> usize {
+    add_mesh(scene, box_mesh(min, max, Mat4::IDENTITY, material), mode);
     12
 }
 
-fn add_props(scene: &mut Scene, bounded: bool) -> usize {
+fn add_props(scene: &mut Scene, mode: MeshMode) -> usize {
     let mut tris = 0;
     let z = BACK_WALL_Z;
 
@@ -358,55 +368,55 @@ fn add_props(scene: &mut Scene, bounded: bool) -> usize {
     let stripe = Material::lambert(Vec3::new(0.85, 0.7, 0.1));
 
     // Workbench on the back wall, left side: top, two legs, lower shelf.
-    tris += add_box(scene, bounded, Vec3::new(-3.6, 0.88, z), Vec3::new(-1.4, 0.95, z + 0.7), wood);
-    tris += add_box(scene, bounded, Vec3::new(-3.55, 0.0, z + 0.05), Vec3::new(-3.45, 0.88, z + 0.65), steel);
-    tris += add_box(scene, bounded, Vec3::new(-1.55, 0.0, z + 0.05), Vec3::new(-1.45, 0.88, z + 0.65), steel);
-    tris += add_box(scene, bounded, Vec3::new(-3.5, 0.25, z + 0.05), Vec3::new(-1.5, 0.29, z + 0.65), wood);
+    tris += add_box(scene, mode, Vec3::new(-3.6, 0.88, z), Vec3::new(-1.4, 0.95, z + 0.7), wood);
+    tris += add_box(scene, mode, Vec3::new(-3.55, 0.0, z + 0.05), Vec3::new(-3.45, 0.88, z + 0.65), steel);
+    tris += add_box(scene, mode, Vec3::new(-1.55, 0.0, z + 0.05), Vec3::new(-1.45, 0.88, z + 0.65), steel);
+    tris += add_box(scene, mode, Vec3::new(-3.5, 0.25, z + 0.05), Vec3::new(-1.5, 0.29, z + 0.65), wood);
     // Pegboard above the bench.
-    tris += add_box(scene, bounded, Vec3::new(-3.6, 1.15, z), Vec3::new(-1.4, 2.1, z + 0.03), pegboard);
+    tris += add_box(scene, mode, Vec3::new(-3.6, 1.15, z), Vec3::new(-1.4, 2.1, z + 0.03), pegboard);
     // A couple of things on the bench.
-    tris += add_box(scene, bounded, Vec3::new(-3.2, 0.95, z + 0.15), Vec3::new(-2.75, 1.2, z + 0.45), red);
-    tris += add_box(scene, bounded, Vec3::new(-2.3, 0.95, z + 0.2), Vec3::new(-2.15, 1.15, z + 0.35), steel);
+    tris += add_box(scene, mode, Vec3::new(-3.2, 0.95, z + 0.15), Vec3::new(-2.75, 1.2, z + 0.45), red);
+    tris += add_box(scene, mode, Vec3::new(-2.3, 0.95, z + 0.2), Vec3::new(-2.15, 1.15, z + 0.35), steel);
 
     // Red rolling tool chest against the back wall, between the cars.
-    tris += add_box(scene, bounded, Vec3::new(-0.55, 0.1, z + 0.05), Vec3::new(0.55, 1.05, z + 0.6), red);
-    tris += add_box(scene, bounded, Vec3::new(-0.5, 1.05, z + 0.1), Vec3::new(0.5, 1.5, z + 0.55), red);
+    tris += add_box(scene, mode, Vec3::new(-0.55, 0.1, z + 0.05), Vec3::new(0.55, 1.05, z + 0.6), red);
+    tris += add_box(scene, mode, Vec3::new(-0.5, 1.05, z + 0.1), Vec3::new(0.5, 1.5, z + 0.55), red);
     for i in 0..4 {
         // Drawer handles.
         let y = 0.3 + i as f32 * 0.22;
-        tris += add_box(scene, bounded, Vec3::new(-0.35, y, z + 0.6), Vec3::new(0.35, y + 0.025, z + 0.63), steel);
+        tris += add_box(scene, mode, Vec3::new(-0.35, y, z + 0.6), Vec3::new(0.35, y + 0.025, z + 0.63), steel);
     }
 
     // Steel shelving unit in the right back corner with storage boxes.
     let (sx0, sx1) = (2.55, 3.8);
     for (i, y) in [0.15f32, 0.85, 1.55, 2.25].into_iter().enumerate() {
-        tris += add_box(scene, bounded, Vec3::new(sx0, y, z + 0.02), Vec3::new(sx1, y + 0.04, z + 0.55), steel);
+        tris += add_box(scene, mode, Vec3::new(sx0, y, z + 0.02), Vec3::new(sx1, y + 0.04, z + 0.55), steel);
         if i < 3 {
-            tris += add_box(scene, bounded, Vec3::new(sx0 + 0.1, y + 0.04, z + 0.08), Vec3::new(sx0 + 0.6, y + 0.4, z + 0.5), cardboard);
-            tris += add_box(scene, bounded, Vec3::new(sx0 + 0.7, y + 0.04, z + 0.1), Vec3::new(sx1 - 0.1, y + 0.32, z + 0.48), cardboard);
+            tris += add_box(scene, mode, Vec3::new(sx0 + 0.1, y + 0.04, z + 0.08), Vec3::new(sx0 + 0.6, y + 0.4, z + 0.5), cardboard);
+            tris += add_box(scene, mode, Vec3::new(sx0 + 0.7, y + 0.04, z + 0.1), Vec3::new(sx1 - 0.1, y + 0.32, z + 0.48), cardboard);
         }
     }
     for x in [sx0, sx1 - 0.04] {
-        tris += add_box(scene, bounded, Vec3::new(x, 0.0, z + 0.02), Vec3::new(x + 0.04, 2.35, z + 0.06), steel);
-        tris += add_box(scene, bounded, Vec3::new(x, 0.0, z + 0.51), Vec3::new(x + 0.04, 2.35, z + 0.55), steel);
+        tris += add_box(scene, mode, Vec3::new(x, 0.0, z + 0.02), Vec3::new(x + 0.04, 2.35, z + 0.06), steel);
+        tris += add_box(scene, mode, Vec3::new(x, 0.0, z + 0.51), Vec3::new(x + 0.04, 2.35, z + 0.55), steel);
     }
 
     // Stack of spare tires on the left wall.
     for i in 0..3 {
         let y = i as f32 * 0.22;
-        tris += add_box(scene, bounded, Vec3::new(-3.85, y, 2.0), Vec3::new(-3.2, y + 0.2, 2.65), rubber);
+        tris += add_box(scene, mode, Vec3::new(-3.85, y, 2.0), Vec3::new(-3.2, y + 0.2, 2.65), rubber);
     }
 
     // Yellow parking stop blocks in front of each car.
     for x in [-1.55f32, 1.6] {
-        tris += add_box(scene, bounded, Vec3::new(x - 0.6, 0.0, -3.0), Vec3::new(x + 0.6, 0.1, -2.8), stripe);
+        tris += add_box(scene, mode, Vec3::new(x - 0.6, 0.0, -3.0), Vec3::new(x + 0.6, 0.1, -2.8), stripe);
     }
 
     // Long LED tube fixtures on the ceiling. They glow (emission), so the
     // paint and glass reflect them, and an area light sits just below each one.
     let fixture = Material::new(Vec3::splat(0.95), Vec3::ZERO, 1.0).with_emission(Vec3::new(6.0, 5.8, 5.5));
     for x in [-1.6f32, 1.6] {
-        tris += add_box(scene, bounded, Vec3::new(x - 0.12, CEILING_Y - 0.06, -1.2), Vec3::new(x + 0.12, CEILING_Y, 1.2), fixture);
+        tris += add_box(scene, mode, Vec3::new(x - 0.12, CEILING_Y - 0.06, -1.2), Vec3::new(x + 0.12, CEILING_Y, 1.2), fixture);
     }
 
     tris

@@ -34,7 +34,15 @@ pub struct BenchConfig {
     pub tile_size: u32,
     pub csv_path: String,
     pub save_images: bool,
+    /// Scenes with more triangles than this skip the brute-force timing
+    /// (it would take hours) and only run the BVH vs brute-force image
+    /// check at `CHECK_SIZE`.
+    pub brute_max: usize,
 }
+
+/// Image size for the BVH vs brute-force check on scenes too big to time
+/// brute force at full size.
+const CHECK_SIZE: (u32, u32) = (64, 48);
 
 pub struct BenchRow {
     pub scene: String,
@@ -43,6 +51,10 @@ pub struct BenchRow {
     pub median: Duration,
     pub speedup: f64,
     pub matches_reference: bool,
+    pub bvh_build: Duration,
+    pub brute: Option<Duration>,
+    pub bvh_vs_brute_diff: usize,
+    pub check_size: (u32, u32),
 }
 
 fn mesh_material() -> Material {
@@ -120,10 +132,24 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
         ));
     }
     for path in &config.obj_files {
-        let name = std::path::Path::new(path)
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| path.clone());
+        // "models/sti/full/all.obj" -> "sti_full" (the file stem alone is
+        // "all" for every car).
+        let p = std::path::Path::new(path);
+        let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
+        let name = if stem == "all" {
+            p.components()
+                .rev()
+                .skip(1)
+                .take(2)
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join("_")
+        } else {
+            stem
+        };
         scenes.push((name, fit_obj(path)?));
     }
 
@@ -143,6 +169,19 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
 
     for (name, mesh) in scenes {
         let triangles = mesh.triangles().len();
+
+        // Time the BVH build by building it once more from the same triangles.
+        let start = Instant::now();
+        let mesh = PolyMesh::new(
+            mesh.vertices().to_vec(),
+            mesh.normals().to_vec(),
+            mesh.triangles().to_vec(),
+            mesh.transform(),
+            mesh_material(),
+        );
+        let bvh_build = start.elapsed();
+        let time_brute = triangles <= config.brute_max;
+
         let brute_mesh = PolyMesh::new(
             mesh.vertices().to_vec(),
             mesh.normals().to_vec(),
@@ -155,7 +194,23 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
         let brute_scene = bench_scene(brute_mesh);
         let scene = bench_scene(mesh);
 
-        println!("\n== {name}: {triangles} triangles ==");
+        println!("\n== {name}: {triangles} triangles, BVH build {:.3} s ==", bvh_build.as_secs_f64());
+
+        // Too big to time brute force: check BVH == brute force on a small image instead.
+        let small_check_diff = if time_brute {
+            None
+        } else {
+            let (w, h) = CHECK_SIZE;
+            let small_camera = bench_camera(w, h);
+            let threads = *config.threads.iter().max().unwrap_or(&1);
+            let mut a = Film::new(w, h);
+            let mut b = Film::new(w, h);
+            render_tiled(&small_camera, &scene, &mut a, threads, config.tile_size);
+            render_tiled(&small_camera, &brute_scene, &mut b, threads, config.tile_size);
+            let diff = a.diff_count(&b);
+            println!("  BVH vs brute force at {w}x{h}: {diff} differing pixels (brute-force timing skipped above {} triangles)", config.brute_max);
+            Some(diff)
+        };
 
         // Reference image from the original single-threaded renderer.
         let mut reference = Film::new(config.width, config.height);
@@ -185,31 +240,34 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
                 render_tiled(&camera, &scene, &mut film, threads, config.tile_size);
                 times.push(start.elapsed());
                 matches &= film.diff_count(&reference) == 0;
-                let mut brute_film = Film::new(config.width, config.height);
-                let start = Instant::now();
-                render_tiled(
-                    &camera,
-                    &brute_scene,
-                    &mut brute_film,
-                    threads,
-                    config.tile_size,
-                );
-                brute_times.push(start.elapsed());
+                if time_brute {
+                    let mut brute_film = Film::new(config.width, config.height);
+                    let start = Instant::now();
+                    render_tiled(
+                        &camera,
+                        &brute_scene,
+                        &mut brute_film,
+                        threads,
+                        config.tile_size,
+                    );
+                    brute_times.push(start.elapsed());
 
-                bvh_diff_pixels = bvh_diff_pixels.max(film.diff_count(&brute_film));
+                    bvh_diff_pixels = bvh_diff_pixels.max(film.diff_count(&brute_film));
+                }
             }
 
             let med = median(times);
-            let brute_med = median(brute_times);
-            let bvh_speedup = brute_med.as_secs_f64() / med.as_secs_f64();
-
-            println!(
-                "  {threads} thread(s): brute force {:.3} s, BVH {:.3} s, \
+            let brute_med = if time_brute { Some(median(brute_times)) } else { None };
+            if let Some(brute_med) = brute_med {
+                println!(
+                    "  {threads} thread(s): brute force {:.3} s, BVH {:.3} s, \
      BVH speedup {:.2}x, {bvh_diff_pixels} differing pixels",
-                brute_med.as_secs_f64(),
-                med.as_secs_f64(),
-                bvh_speedup,
-            );
+                    brute_med.as_secs_f64(),
+                    med.as_secs_f64(),
+                    brute_med.as_secs_f64() / med.as_secs_f64(),
+                );
+            }
+            let bvh_diff_pixels = small_check_diff.unwrap_or(bvh_diff_pixels);
             // Speedup is relative to the tiled renderer on 1 thread if that
             // was measured, otherwise to the serial reference.
             let base = *one_thread_time.get_or_insert(if threads == 1 { med } else { serial_time });
@@ -232,6 +290,10 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
                 median: med,
                 speedup,
                 matches_reference: matches,
+                bvh_build,
+                brute: brute_med,
+                bvh_vs_brute_diff: bvh_diff_pixels,
+                check_size: if time_brute { (config.width, config.height) } else { CHECK_SIZE },
             });
         }
     }
@@ -239,12 +301,13 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
     let mut csv = File::create(&config.csv_path)?;
     writeln!(
         csv,
-        "scene,triangles,threads,width,height,tile_size,median_seconds,speedup,matches_reference"
+        "scene,triangles,threads,width,height,tile_size,median_seconds,speedup,matches_reference,\
+bvh_build_seconds,brute_force_seconds,bvh_vs_brute_diff_pixels,bvh_check_size"
     )?;
     for r in &rows {
         writeln!(
             csv,
-            "{},{},{},{},{},{},{:.6},{:.3},{}",
+            "{},{},{},{},{},{},{:.6},{:.3},{},{:.6},{},{},{}x{}",
             r.scene,
             r.triangles,
             r.threads,
@@ -254,6 +317,11 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
             r.median.as_secs_f64(),
             r.speedup,
             r.matches_reference,
+            r.bvh_build.as_secs_f64(),
+            r.brute.map(|d| format!("{:.6}", d.as_secs_f64())).unwrap_or_default(),
+            r.bvh_vs_brute_diff,
+            r.check_size.0,
+            r.check_size.1,
         )?;
     }
     println!("\nWrote {}", config.csv_path);
