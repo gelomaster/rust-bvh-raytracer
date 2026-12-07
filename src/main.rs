@@ -14,6 +14,8 @@ mod shape;
 mod sphere;
 mod texture;
 mod triangle;
+mod aabb;
+mod bvh;
 
 use std::error::Error;
 use std::time::Instant;
