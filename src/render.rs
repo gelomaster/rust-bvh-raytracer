@@ -1,20 +1,42 @@
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 use image::Rgb;
 use rayon::prelude::*;
 
 use crate::camera::Camera;
 use crate::film::Film;
 use crate::scene::Scene;
+use crate::ray::Ray;
 use crate::shape::HitRecord;
 
+/// Base color (linear RGB) and alpha of the surface at the hit point.
+/// Car parts multiply their material color by the texture (like glTF's
+/// baseColorFactor * baseColorTexture). The Earth texture replaces the color.
+pub fn surface_color(hit: &HitRecord, scene: &Scene) -> Vec4 {
+    match hit.texture_id {
+        Some(id) if scene.textures[id].is_mesh_texture() => {
+            hit.material.diffuse.extend(1.0) * scene.textures[id].sample_rgba(hit.u, hit.v)
+        }
+        Some(id) => scene.textures[id].sample(hit.u, hit.v).extend(1.0),
+        None => hit.material.diffuse.extend(1.0),
+    }
+}
+
+/// True where a cut-out texture (badge, grille mesh) is transparent, so the
+/// ray should continue as if nothing was hit.
+pub fn is_cut_out(hit: &HitRecord, scene: &Scene) -> bool {
+    hit.material.cutout && hit.texture_id.is_some() && surface_color(hit, scene).w < 0.5
+}
+
 pub fn shade_pixel(hit: &HitRecord, scene: &Scene, camera_position: Vec3) -> Vec3 {
+    shade_pixel_with(hit, scene, camera_position, true)
+}
+
+/// Same as `shade_pixel`, with an option to skip shadow rays. The interactive
+/// viewer turns shadows off while the camera is moving.
+pub fn shade_pixel_with(hit: &HitRecord, scene: &Scene, camera_position: Vec3, shadows: bool) -> Vec3 {
     // Textured objects get their diffuse color from the image.
     // Non-textured objects keep using Material.diffuse.
-    let diffuse_color = if let Some(texture_id) = hit.texture_id {
-        scene.textures[texture_id].sample(hit.u, hit.v)
-    } else {
-        hit.material.diffuse
-    };
+    let diffuse_color = surface_color(hit, scene).truncate();
 
     // A small ambient contribution keeps some texture detail visible
     // on the darker side of the Earth.
@@ -27,7 +49,7 @@ pub fn shade_pixel(hit: &HitRecord, scene: &Scene, camera_position: Vec3) -> Vec
         let light_direction = to_light.normalize();
 
         // Hard shadow test.
-        if scene.is_shadowed(hit.point, hit.normal, light.position) {
+        if shadows && scene.is_shadowed(hit.point, hit.normal, light.position) {
             continue;
         }
 
@@ -97,23 +119,227 @@ fn starfield_color(x: u32, y: u32) -> Vec3 {
     tint * brightness
 }
 
+/// Small deterministic random number generator. Each pixel seeds its own
+/// from its coordinates, so the image is identical no matter how many
+/// threads or which tile size render it.
+pub struct Rng(u32);
+
+impl Rng {
+    pub fn for_pixel(x: u32, y: u32) -> Self {
+        Rng(hash_u32(x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77) ^ 0x2545_F491))
+    }
+
+    /// Uniform number in [0, 1).
+    pub fn next_f32(&mut self) -> f32 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9);
+        (hash_u32(self.0) >> 8) as f32 / (1u32 << 24) as f32
+    }
+}
+
+/// Builds two unit vectors that, with `n`, form an orthonormal basis.
+fn basis(n: Vec3) -> (Vec3, Vec3) {
+    let helper = if n.x.abs() > 0.9 { Vec3::Y } else { Vec3::X };
+    let t = n.cross(helper).normalize();
+    (t, n.cross(t))
+}
+
+/// Cosine-weighted direction on the hemisphere around `n`.
+fn cosine_direction(n: Vec3, a: f32, b: f32) -> Vec3 {
+    let (t, bt) = basis(n);
+    let r = a.sqrt();
+    let phi = std::f32::consts::TAU * b;
+    (t * (r * phi.cos()) + bt * (r * phi.sin()) + n * (1.0 - a).max(0.0).sqrt()).normalize()
+}
+
+fn reflect(d: Vec3, n: Vec3) -> Vec3 {
+    d - 2.0 * d.dot(n) * n
+}
+
+/// Schlick's approximation of Fresnel reflectance.
+fn fresnel(f0: f32, cos_theta: f32) -> f32 {
+    f0 + (1.0 - f0) * (1.0 - cos_theta.clamp(0.0, 1.0)).powi(5)
+}
+
+/// Direct lighting (Lambert + Blinn-Phong) with soft shadows from area lights.
+fn direct_light(hit: &HitRecord, scene: &Scene, base: Vec3, view_direction: Vec3, light_samples: u32, rng: &mut Rng) -> Vec3 {
+    let mut color = Vec3::ZERO;
+
+    for light in &scene.lights {
+        let n = if light.is_area() { light_samples.max(1) } else { 1 };
+        let mut sum = Vec3::ZERO;
+
+        for _ in 0..n {
+            let light_position = if light.is_area() {
+                light.sample_point(rng.next_f32(), rng.next_f32())
+            } else {
+                light.position
+            };
+
+            let light_direction = (light_position - hit.point).normalize();
+            let diffuse_amount = hit.normal.dot(light_direction).max(0.0);
+            if diffuse_amount <= 0.0 {
+                continue;
+            }
+
+            let visibility = scene.light_transmittance(hit.point, hit.normal, light_position);
+            if visibility == Vec3::ZERO {
+                continue;
+            }
+
+            let mut c = base * diffuse_amount;
+            let halfway = light_direction + view_direction;
+            if halfway.length_squared() > 0.0 {
+                let specular_amount = hit.normal.dot(halfway.normalize()).max(0.0).powf(hit.material.shininess);
+                c += hit.material.specular * specular_amount;
+            }
+            sum += c * visibility;
+        }
+
+        color += sum / n as f32 * light.color * light.intensity;
+    }
+
+    color
+}
+
+/// Color seen along `ray`: direct light, ambient occlusion, emission, and
+/// recursive Fresnel reflection and glass transmission.
+pub fn radiance(ray: &Ray, scene: &Scene, depth: u32, rng: &mut Rng) -> Vec3 {
+    let Some(hit) = scene.closest_visible_hit(ray) else {
+        return scene.background;
+    };
+    let settings = &scene.settings;
+    let m = hit.material;
+    let d = ray.direction().normalize();
+    let view_direction = -d;
+    let cos_theta = hit.normal.dot(view_direction);
+
+    let surface_rgba = surface_color(&hit, scene);
+    // Metals have almost no diffuse color: their color shows up in the reflection.
+    let base = surface_rgba.truncate() * (1.0 - m.metallic);
+    let reflection_tint = Vec3::ONE.lerp(surface_rgba.truncate(), m.metallic);
+
+    // Ambient term, darkened in creases and under the cars by ambient occlusion.
+    let mut ambient = settings.ambient;
+    if settings.ao_samples > 0 && depth == 0 && m.transmission <= 0.0 {
+        let origin = hit.point + hit.normal * 0.001;
+        let mut open = 0;
+        for _ in 0..settings.ao_samples {
+            let dir = cosine_direction(hit.normal, rng.next_f32(), rng.next_f32());
+            if !scene.occluded_within(&Ray::new(origin, dir), settings.ao_distance) {
+                open += 1;
+            }
+        }
+        ambient *= open as f32 / settings.ao_samples as f32;
+    }
+
+    // Deeper bounces get one shadow ray per light to keep render time down.
+    let light_samples = if depth == 0 { settings.light_samples } else { 1 };
+    let surface = base * ambient + direct_light(&hit, scene, base, view_direction, light_samples, rng);
+
+    let can_bounce = depth < settings.max_depth;
+    let f = if m.reflectivity > 0.0 { fresnel(m.reflectivity, cos_theta) } else { 0.0 };
+
+    // After the first bounce, only strong mirrors (chrome, glass) keep
+    // reflecting. Faint clear-coat reflections of reflections are not
+    // visible but would double the render time.
+    let worth_reflecting = depth == 0 || m.reflectivity >= 0.3 || m.transmission > 0.0;
+    let reflected = if can_bounce && f > 0.0 && worth_reflecting {
+        let mut dir = reflect(d, hit.normal);
+        if m.roughness > 0.0 {
+            let jitter = Vec3::new(rng.next_f32() - 0.5, rng.next_f32() - 0.5, rng.next_f32() - 0.5);
+            let blurred = (dir + jitter * 2.0 * m.roughness).normalize();
+            if blurred.dot(hit.normal) > 0.0 {
+                dir = blurred;
+            }
+        }
+        radiance(&Ray::new(hit.point + hit.normal * 0.001, dir), scene, depth + 1, rng) * reflection_tint
+    } else {
+        Vec3::ZERO
+    };
+
+    let mut color = m.emission;
+
+    if m.transmission > 0.0 {
+        // Thin glass: light passes straight through (no bending), tinted,
+        // plus a Fresnel reflection on top and a bit of surface shading.
+        let through = if can_bounce {
+            radiance(&Ray::new(hit.point - hit.normal * 0.001, d), scene, depth + 1, rng)
+        } else {
+            scene.background
+        };
+        let transmitted = through * m.diffuse_tint() * m.transmission;
+        color += (1.0 - f) * (transmitted + surface * (1.0 - m.transmission)) + f * reflected;
+    } else {
+        // Clear coat / metal: Fresnel blends the painted surface with the mirror image.
+        color += (1.0 - f) * surface + f * reflected;
+    }
+
+    color
+}
+
+/// Filmic tone curve (Narkowicz's ACES fit) followed by sRGB gamma.
+fn tone_map(color: Vec3, exposure: f32) -> Vec3 {
+    let x = color * exposure;
+    let mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+    let c = mapped.clamp(Vec3::ZERO, Vec3::ONE);
+    Vec3::new(srgb(c.x), srgb(c.y), srgb(c.z))
+}
+
+fn srgb(c: f32) -> f32 {
+    if c <= 0.003_130_8 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
+}
+
+/// Converts a linear color to what goes in the image file, using the
+/// scene's tone mapping setting.
+pub fn display_color(scene: &Scene, color: Vec3) -> Rgb<u8> {
+    if scene.settings.tone_map {
+        vec3_to_rgb(tone_map(color, scene.settings.exposure))
+    } else {
+        vec3_to_rgb(color)
+    }
+}
+
 /// Traces one pixel and returns its final color.
 ///
 /// Both the single-threaded and the tiled renderer call this, so they
-/// produce exactly the same image.
+/// produce exactly the same image. With the default settings this is the
+/// original renderer: one ray through the pixel center and Phong shading.
 pub fn trace_pixel(camera: &Camera, scene: &Scene, x: u32, y: u32, width: u32, height: u32) -> Rgb<u8> {
-    let s = (x as f32 + 0.5) / width as f32;
-    let t = 1.0 - (y as f32 + 0.5) / height as f32;
+    let settings = &scene.settings;
+    let grid = (settings.samples_per_pixel.max(1) as f32).sqrt() as u32;
 
-    let ray = camera.ray(s, t);
+    if grid <= 1 && settings.max_depth == 0 && settings.ao_samples == 0 && !scene.lights.iter().any(|l| l.is_area()) {
+        let s = (x as f32 + 0.5) / width as f32;
+        let t = 1.0 - (y as f32 + 0.5) / height as f32;
 
-    let color = if let Some(hit) = scene.closest_hit(&ray) {
-        shade_pixel(&hit, scene, camera.eye())
-    } else {
-        scene.background + starfield_color(x, y)
-    };
+        let ray = camera.ray(s, t);
 
-    vec3_to_rgb(color)
+        let color = if let Some(hit) = scene.closest_hit(&ray) {
+            shade_pixel(&hit, scene, camera.eye())
+        } else {
+            scene.background + starfield_color(x, y)
+        };
+
+        return display_color(scene, color);
+    }
+
+    // Antialiasing: a jittered grid x grid set of rays inside the pixel.
+    let mut rng = Rng::for_pixel(x, y);
+    let mut sum = Vec3::ZERO;
+    for i in 0..grid {
+        for j in 0..grid {
+            let (jx, jy) = if grid > 1 {
+                ((i as f32 + rng.next_f32()) / grid as f32, (j as f32 + rng.next_f32()) / grid as f32)
+            } else {
+                (0.5, 0.5)
+            };
+            let s = (x as f32 + jx) / width as f32;
+            let t = 1.0 - (y as f32 + jy) / height as f32;
+            sum += radiance(&camera.ray(s, t), scene, 0, &mut rng);
+        }
+    }
+
+    display_color(scene, sum / (grid * grid) as f32)
 }
 
 /// Original single-threaded renderer: one pixel at a time, row by row.
@@ -201,7 +427,7 @@ pub fn render_tiled(camera: &Camera, scene: &Scene, film: &mut Film, threads: us
     }
 }
 
-fn vec3_to_rgb(color: Vec3) -> Rgb<u8> {
+pub fn vec3_to_rgb(color: Vec3) -> Rgb<u8> {
     let r = color.x.clamp(0.0, 1.0);
     let g = color.y.clamp(0.0, 1.0);
     let b = color.z.clamp(0.0, 1.0);
@@ -253,6 +479,42 @@ mod tests {
                 render_tiled(&camera, &scene, &mut tiled, threads, tile_size);
                 assert_eq!(serial.diff_count(&tiled), 0, "threads={threads} tile={tile_size}");
             }
+        }
+    }
+
+    /// The hero settings (antialiasing, soft shadows, reflections, glass)
+    /// use random numbers, but they are seeded per pixel, so the tiled
+    /// renderer must still match the single-threaded one exactly.
+    #[test]
+    fn tiled_render_matches_single_threaded_with_hero_settings() {
+        let mut scene = Scene::new(Vec3::splat(0.02));
+        scene.settings = crate::scene::RenderSettings {
+            samples_per_pixel: 4,
+            light_samples: 2,
+            max_depth: 2,
+            ao_samples: 1,
+            ao_distance: 1.0,
+            ambient: 0.1,
+            tone_map: true,
+            exposure: 1.0,
+        };
+        let paint = Material::new(Vec3::new(0.8, 0.2, 0.2), Vec3::splat(0.4), 64.0).with_reflection(0.05, 0.0);
+        let glass = Material::new(Vec3::splat(0.02), Vec3::splat(0.9), 400.0).with_reflection(0.04, 0.0).with_transmission(0.7);
+        scene.add_shape(uv_sphere_mesh(24, 12, Mat4::IDENTITY, paint));
+        scene.add_shape(uv_sphere_mesh(16, 8, Mat4::from_translation(Vec3::new(1.2, 0.0, 1.0)) * Mat4::from_scale(Vec3::splat(0.4)), glass));
+        scene.add_shape(Plane::new(Mat4::from_translation(Vec3::new(0.0, -1.0, 0.0)), Material::lambert(Vec3::splat(0.7)).with_reflection(0.05, 0.1)));
+        scene.add_light(PointLight::area(Vec3::new(-3.0, 4.0, 4.0), Vec3::X, Vec3::Z, Vec3::ONE, 0.9));
+
+        let (w, h) = (48, 32);
+        let camera = Camera::new(Vec3::new(0.0, 0.5, 4.0), Vec3::ZERO, Vec3::Y, w as f32 / h as f32, 45.0);
+
+        let mut serial = Film::new(w, h);
+        render(&camera, &scene, &mut serial);
+
+        for (threads, tile_size) in [(1, 8), (4, 7), (3, 16)] {
+            let mut tiled = Film::new(w, h);
+            render_tiled(&camera, &scene, &mut tiled, threads, tile_size);
+            assert_eq!(serial.diff_count(&tiled), 0, "threads={threads} tile={tile_size}");
         }
     }
 }

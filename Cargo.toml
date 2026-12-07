@@ -7,3 +7,10 @@ edition = "2024"
 glam = "0.33.6"
 image = "0.25"
 rayon = "1"
+minifb = { version = "0.29", optional = true }
+
+[features]
+default = ["viewer"]
+# Interactive window for `renderer explore`. Build with
+# --no-default-features on a machine without a display.
+viewer = ["dep:minifb"]

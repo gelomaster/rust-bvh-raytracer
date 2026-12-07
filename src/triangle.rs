@@ -6,6 +6,8 @@ use crate::ray::Ray;
 pub struct Triangle {
     pub vertex_indices: [usize; 3],
     pub normal_indices: [usize; 3],
+    /// Texture coordinate (`vt`) indices, if the OBJ face had them.
+    pub uv_indices: Option<[usize; 3]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -20,7 +22,13 @@ impl Triangle {
         Self {
             vertex_indices,
             normal_indices,
+            uv_indices: None,
         }
+    }
+
+    pub fn with_uvs(mut self, uv_indices: [usize; 3]) -> Self {
+        self.uv_indices = Some(uv_indices);
+        self
     }
 
     pub fn hit(&self, ray: &Ray, vertices: &[Vec3]) -> Option<TriangleHit> {

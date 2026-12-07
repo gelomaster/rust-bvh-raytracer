@@ -1,6 +1,9 @@
 mod bench;
 mod camera;
 mod film;
+mod garage;
+#[cfg(feature = "viewer")]
+mod viewer;
 mod light;
 mod material;
 mod mesh_gen;
@@ -49,6 +52,21 @@ Usage:
       --tris makes tessellated-sphere scenes with those triangle counts.
       --obj adds OBJ models (e.g. the car meshes), auto-scaled to fit.
       --save writes the reference image of each scene as bench_<scene>.png.
+
+  renderer garage [--threads N] [--tile PX] [--size 1280x720]
+                  [--detail full|10000|50000] [--out garage.png]
+                  [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast]
+      Render the hero image: both cars in the garage. --detail picks the
+      model folder under models/<car>/ (default 10000, the decimated cars).
+      --spp sets rays per pixel for antialiasing and soft shadows (rounded
+      down to a square: 1, 4, 9, 16, 25...). --fast renders the quick
+      preview look (1 ray per pixel, hard shadows, no reflections).
+      --eye/--target/--fov set the camera (the explore viewer prints these).
+
+  renderer explore [--size 960x540] [--detail 10000] [--threads N]
+      Interactive garage viewer. Fly the camera around with WASD + mouse,
+      stop moving to let the image sharpen, press P to print the camera as
+      a garage command (also saved to camera.txt), Enter to save a PNG.
 
 Always build with --release, e.g.  cargo run --release -- bench";
 
@@ -187,6 +205,85 @@ fn run_earth(args: &Args) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn parse_vec3(value: Option<&str>, default: Vec3, name: &str) -> Result<Vec3, String> {
+    let Some(text) = value else { return Ok(default) };
+    let parts: Vec<f32> = text
+        .split(',')
+        .map(|p| p.trim().parse::<f32>())
+        .collect::<Result<_, _>>()
+        .map_err(|_| format!("--{name} must look like 1.0,2.0,3.0"))?;
+    match parts.as_slice() {
+        [x, y, z] => Ok(Vec3::new(*x, *y, *z)),
+        _ => Err(format!("--{name} must have 3 numbers")),
+    }
+}
+
+fn parse_size(args: &Args, default: (u32, u32)) -> Result<(u32, u32), Box<dyn Error>> {
+    match args.get("size") {
+        None => Ok(default),
+        Some(s) => {
+            let (w, h) = s.split_once('x').ok_or("--size must look like 1280x720")?;
+            Ok((w.parse()?, h.parse()?))
+        }
+    }
+}
+
+#[cfg(feature = "viewer")]
+fn run_explore(args: &Args) -> Result<(), Box<dyn Error>> {
+    let (width, height) = parse_size(args, (960, 540))?;
+    viewer::run(viewer::ViewerConfig {
+        width: width as usize,
+        height: height as usize,
+        threads: args.one("threads", all_cores())?,
+        detail: args.one("detail", "10000".to_string())?,
+    })
+}
+
+#[cfg(not(feature = "viewer"))]
+fn run_explore(_args: &Args) -> Result<(), Box<dyn Error>> {
+    Err("This build has no viewer. Build with the default features (the minifb window).".into())
+}
+
+fn run_garage(args: &Args) -> Result<(), Box<dyn Error>> {
+    let threads = args.one("threads", all_cores())?;
+    let tile = args.one("tile", DEFAULT_TILE)?;
+    let detail = args.one("detail", "10000".to_string())?;
+    let out = args.one("out", "garage.png".to_string())?;
+    let (width, height) = parse_size(args, (1280, 720))?;
+
+    let (mut scene, info) = garage::make_garage_scene(&detail)?;
+    scene.settings.samples_per_pixel = args.one("spp", scene.settings.samples_per_pixel)?;
+    if args.has("fast") {
+        // The old look: one ray per pixel, hard point lights, no reflections.
+        scene.settings = scene::RenderSettings::default();
+        for light in &mut scene.lights {
+            light.edge_u = Vec3::ZERO;
+            light.edge_v = Vec3::ZERO;
+        }
+    }
+    let eye = parse_vec3(args.get("eye"), garage::DEFAULT_EYE, "eye")?;
+    let target = parse_vec3(args.get("target"), garage::DEFAULT_TARGET, "target")?;
+    let fov = args.one("fov", garage::DEFAULT_FOV)?;
+    let camera = garage::garage_camera(width, height, eye, target, fov);
+    println!(
+        "Garage scene: {} car triangles + {} prop triangles, {} lights, {} rays/pixel",
+        info.car_triangles,
+        info.prop_triangles,
+        scene.lights.len(),
+        scene.settings.samples_per_pixel
+    );
+
+    let mut film = Film::new(width, height);
+    println!("Rendering {width}x{height} on {threads} thread(s), {tile}px tiles...");
+    let start = Instant::now();
+    render_tiled(&camera, &scene, &mut film, threads, tile);
+    println!("Render time: {:.3} s", start.elapsed().as_secs_f64());
+
+    film.save(&out)?;
+    println!("Saved {out}");
+    Ok(())
+}
+
 fn run_bench(args: &Args) -> Result<(), Box<dyn Error>> {
     let (width, height) = match args.get("size") {
         None => (400, 300),
@@ -232,6 +329,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     match args.command.as_str() {
         "earth" => run_earth(&args),
         "bench" => run_bench(&args),
+        "garage" => run_garage(&args),
+        "explore" => run_explore(&args),
         "help" => {
             println!("{USAGE}");
             Ok(())

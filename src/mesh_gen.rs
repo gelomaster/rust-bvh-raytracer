@@ -67,6 +67,37 @@ pub fn uv_sphere_with_triangles(target: usize, transform: Mat4, material: Materi
     uv_sphere_mesh(rings * 2, rings, transform, material)
 }
 
+/// Axis-aligned box from `min` to `max` (before `transform`) with flat face
+/// normals: 8 corners, 6 normals, 12 triangles. Used for garage props.
+pub fn box_mesh(min: Vec3, max: Vec3, transform: Mat4, material: Material) -> PolyMesh {
+    let c = |x: bool, y: bool, z: bool| {
+        Vec3::new(if x { max.x } else { min.x }, if y { max.y } else { min.y }, if z { max.z } else { min.z })
+    };
+    let vertices = vec![
+        c(false, false, false), c(true, false, false), c(true, true, false), c(false, true, false),
+        c(false, false, true), c(true, false, true), c(true, true, true), c(false, true, true),
+    ];
+    let normals = vec![Vec3::NEG_Z, Vec3::Z, Vec3::NEG_X, Vec3::X, Vec3::NEG_Y, Vec3::Y];
+
+    // Each face: four corners counter-clockwise seen from outside, and its normal.
+    let faces: [([usize; 4], usize); 6] = [
+        ([1, 0, 3, 2], 0), // -z
+        ([4, 5, 6, 7], 1), // +z
+        ([0, 4, 7, 3], 2), // -x
+        ([5, 1, 2, 6], 3), // +x
+        ([0, 1, 5, 4], 4), // -y
+        ([3, 7, 6, 2], 5), // +y
+    ];
+
+    let mut triangles = Vec::with_capacity(12);
+    for (q, n) in faces {
+        triangles.push(Triangle::new([q[0], q[1], q[2]], [n, n, n]));
+        triangles.push(Triangle::new([q[0], q[2], q[3]], [n, n, n]));
+    }
+
+    PolyMesh::new(vertices, normals, triangles, transform, material)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +117,18 @@ mod tests {
             let error = (n as f64 - target as f64).abs() / target as f64;
             assert!(error < 0.1, "target {target}, got {n}");
         }
+    }
+
+    #[test]
+    fn box_mesh_is_hit_from_outside() {
+        use crate::ray::Ray;
+        use crate::shape::Shape;
+
+        let b = box_mesh(Vec3::splat(-1.0), Vec3::splat(1.0), Mat4::IDENTITY, Material::lambert(Vec3::ONE));
+        assert_eq!(b.triangles().len(), 12);
+
+        let hit = b.hit(&Ray::new(Vec3::new(0.2, 0.3, 5.0), Vec3::NEG_Z)).unwrap();
+        assert!((hit.t - 4.0).abs() < 1e-4);
+        assert!((hit.normal - Vec3::Z).length() < 1e-4);
     }
 }
