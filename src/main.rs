@@ -40,28 +40,34 @@ const DEFAULT_TILE: u32 = 32;
 
 const USAGE: &str = "\
 Usage:
-  renderer [earth] [--threads N] [--tile PX]
-      Render the textured Earth scene (needs earth-map.jpg) with N threads
-      (default: all cores).
+  renderer earth [--threads N] [--tile PX]
+      Render the textured Earth scene from the earlier assignment (needs
+      earth-map.jpg in the current folder) with N threads (default: all cores).
+      With no command, renderer runs `garage`.
 
   renderer bench [--threads 1,2,4,8] [--tris 1000,5000,10000]
                  [--obj a.obj,b.obj] [--size 400x300] [--runs 3]
-                 [--tile 32] [--csv bench_results.csv] [--save]
+                 [--tile 32] [--csv bench_results.csv] [--save] [--brute-max 20000]
       Time the tiled renderer for each thread count on each scene and check
       that every image matches the single-threaded reference.
       --tris makes tessellated-sphere scenes with those triangle counts.
       --obj adds OBJ models (e.g. the car meshes), auto-scaled to fit.
       --save writes the reference image of each scene as bench_<scene>.png.
+      Each scene is also rendered brute force (no BVH) and compared with the
+      BVH image. Above --brute-max triangles the brute-force timing is
+      skipped and the comparison runs on a 64x48 image instead.
 
   renderer garage [--threads N] [--tile PX] [--size 1280x720]
                   [--detail full|10000|50000] [--out garage.png]
-                  [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast]
+                  [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast] [--no-bvh]
       Render the hero image: both cars in the garage. --detail picks the
       model folder under models/<car>/ (default full, the original cars;
       10000 and 50000 are simplified copies).
       --spp sets rays per pixel for antialiasing and soft shadows (rounded
       down to a square: 1, 4, 9, 16, 25...). --fast renders the quick
       preview look (1 ray per pixel, hard shadows, no reflections).
+      --no-bvh tests every triangle (brute force), for before/after timing;
+      use it with --fast --detail 10000 or it takes hours.
       --eye/--target/--fov set the camera (the explore viewer prints these).
 
   renderer explore [--size 960x540] [--detail full] [--threads N]
@@ -125,7 +131,7 @@ impl Args {
         let mut raw = std::env::args().skip(1).peekable();
         let command = match raw.peek() {
             Some(a) if !a.starts_with("--") => raw.next().unwrap(),
-            _ => "earth".to_string(),
+            _ => "garage".to_string(),
         };
 
         let mut flags = Vec::new();
@@ -252,7 +258,8 @@ fn run_garage(args: &Args) -> Result<(), Box<dyn Error>> {
     let out = args.one("out", "garage.png".to_string())?;
     let (width, height) = parse_size(args, (1280, 720))?;
 
-    let (mut scene, info) = garage::make_garage_scene(&detail)?;
+    let mode = if args.has("no-bvh") { garage::MeshMode::BruteForce } else { garage::MeshMode::Bvh };
+    let (mut scene, info) = garage::make_garage_scene(&detail, mode)?;
     scene.settings.samples_per_pixel = args.one("spp", scene.settings.samples_per_pixel)?;
     if args.has("fast") {
         // The old look: one ray per pixel, hard point lights, no reflections.
@@ -308,11 +315,15 @@ fn run_bench(args: &Args) -> Result<(), Box<dyn Error>> {
         tile_size: args.one("tile", DEFAULT_TILE)?,
         csv_path: args.one("csv", "bench_results.csv".to_string())?,
         save_images: args.has("save"),
+        brute_max: args.one("brute-max", 20_000)?,
     };
 
     let rows = bench::run(&config)?;
     if rows.iter().any(|r| !r.matches_reference) {
         return Err("A tiled render did not match the single-threaded reference".into());
+    }
+    if rows.iter().any(|r| r.bvh_vs_brute_diff != 0) {
+        return Err("A BVH render did not match the brute-force render".into());
     }
     Ok(())
 }

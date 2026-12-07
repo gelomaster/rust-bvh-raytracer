@@ -1,0 +1,59 @@
+Loaded OBJ: 22237 vertices, 22237 normals, 24766 triangles
+Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
+Benchmark: 800x600, tile 32px, median of 3 run(s), machine has 4 logical cores
+
+== sphere_1000: 960 triangles, BVH build 0.000 s ==
+  serial reference          0.302 s
+  1 thread(s): brute force 9.369 s, BVH 0.272 s, BVH speedup 34.46x, 0 differing pixels
+   1 thread(s)              0.272 s   speedup  1.00x   image matches
+  2 thread(s): brute force 5.016 s, BVH 0.168 s, BVH speedup 29.94x, 0 differing pixels
+   2 thread(s)              0.168 s   speedup  1.62x   image matches
+  4 thread(s): brute force 2.435 s, BVH 0.084 s, BVH speedup 28.98x, 0 differing pixels
+   4 thread(s)              0.084 s   speedup  3.24x   image matches
+  8 thread(s): brute force 2.436 s, BVH 0.078 s, BVH speedup 31.07x, 0 differing pixels
+   8 thread(s)              0.078 s   speedup  3.47x   image matches
+
+== sphere_10000: 10200 triangles, BVH build 0.002 s ==
+  serial reference          0.432 s
+  1 thread(s): brute force 83.953 s, BVH 0.427 s, BVH speedup 196.77x, 0 differing pixels
+   1 thread(s)              0.427 s   speedup  1.00x   image matches
+  2 thread(s): brute force 46.713 s, BVH 0.217 s, BVH speedup 215.46x, 0 differing pixels
+   2 thread(s)              0.217 s   speedup  1.97x   image matches
+  4 thread(s): brute force 22.042 s, BVH 0.114 s, BVH speedup 193.89x, 0 differing pixels
+   4 thread(s)              0.114 s   speedup  3.75x   image matches
+  8 thread(s): brute force 22.005 s, BVH 0.126 s, BVH speedup 174.36x, 0 differing pixels
+   8 thread(s)              0.126 s   speedup  3.38x   image matches
+
+== sphere_100000: 100488 triangles, BVH build 0.023 s ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 20000 triangles)
+  serial reference          0.653 s
+   1 thread(s)              0.587 s   speedup  1.00x   image matches
+   2 thread(s)              0.318 s   speedup  1.85x   image matches
+   4 thread(s)              0.191 s   speedup  3.08x   image matches
+   8 thread(s)              0.162 s   speedup  3.63x   image matches
+
+== sphere_1000000: 1002000 triangles, BVH build 0.347 s ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 20000 triangles)
+  serial reference          0.930 s
+   1 thread(s)              0.812 s   speedup  1.00x   image matches
+   2 thread(s)              0.465 s   speedup  1.75x   image matches
+   4 thread(s)              0.222 s   speedup  3.67x   image matches
+   8 thread(s)              0.228 s   speedup  3.56x   image matches
+
+== integra_full: 24766 triangles, BVH build 0.039 s ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 20000 triangles)
+  serial reference          0.250 s
+   1 thread(s)              0.258 s   speedup  1.00x   image matches
+   2 thread(s)              0.143 s   speedup  1.80x   image matches
+   4 thread(s)              0.070 s   speedup  3.70x   image matches
+   8 thread(s)              0.071 s   speedup  3.62x   image matches
+
+== sti_full: 194510 triangles, BVH build 0.048 s ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 20000 triangles)
+  serial reference          0.451 s
+   1 thread(s)              0.411 s   speedup  1.00x   image matches
+   2 thread(s)              0.207 s   speedup  1.99x   image matches
+   4 thread(s)              0.124 s   speedup  3.30x   image matches
+   8 thread(s)              0.117 s   speedup  3.51x   image matches
+
+Wrote bench_results.csv
