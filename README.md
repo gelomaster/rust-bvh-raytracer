@@ -11,6 +11,7 @@ Always use `--release`; debug builds are 10-50x slower.
 cargo run --release                    # Earth scene, all cores (needs earth-map.jpg)
 cargo run --release -- earth --threads 4 --tile 16
 cargo run --release -- bench           # thread/triangle benchmark
+cargo run --release -- garage          # hero image: both cars in the garage
 cargo run --release -- help
 cargo test --release
 ```
@@ -61,6 +62,67 @@ renderer or benchmark code. To compare brute force against the BVH in the benchm
 add an accel option to `BenchConfig` and run each scene both ways; the existing
 `Film::diff_count` can do the BVH vs. brute-force image check.
 
+## Garage hero scene (`src/garage.rs`)
+
+```sh
+cargo run --release -- garage                         # 1280x720, ~10k-triangle cars
+cargo run --release -- garage --detail 50000 --size 1920x1080 --out hero.png
+cargo run --release -- garage --detail full          # very slow without the BVH
+```
+
+A two-car garage built from planes (floor, walls, ceiling, door) and box
+meshes (`mesh_gen::box_mesh`: workbench, pegboard, tool chest, shelving,
+tires, parking blocks, light fixtures), lit by two overhead lights and a
+front key light, all with hard shadows. The 2020 Subaru WRX STI is white and
+the 2000 Acura Integra sedan is silver (`CARS` in `garage.rs` sets position,
+angle and paint color).
+
+Each car is split into one OBJ per material group so each gets its own Phong
+material: `body` (paint), `metal` (rims, chrome, brake discs), `dark` (tires,
+grilles, trim), `glass` (opaque tinted windows) and `lamp` (head/tail lights).
+
+| `--detail` | STI triangles | Integra triangles |
+|---|---|---|
+| `10000` (default) | 9,997 | 9,997 |
+| `50000` | 49,994 | 24,766 (full; no 50k version) |
+| `full` | 138,446 | 24,766 |
+
+`models/<car>/<detail>/all.obj` is the whole car as one mesh, for
+`bench --obj` (for example `--obj models/sti/10000/all.obj,models/integra/full/all.obj`).
+
+Render times on a 4-core cloud machine with brute force (no BVH), 10k cars:
+384x216 in about 34 s, 1280x720 in about 6-7 minutes. A good before/after BVH comparison.
+
+### Converting the car models (`tools/convert_car.py`)
+
+```sh
+pip install trimesh fast-simplification numpy scipy
+python tools/convert_car.py sti/scene.gltf models/sti --length 4.595 \
+    --targets 10000,50000 --drop "Engine|Interior"
+python tools/convert_car.py integra/scene.gltf models/integra --length 4.525 --targets 10000
+```
+
+The script reads the Sketchfab glTF download, sorts meshes into the material
+groups by material name, scales the car to its real length in meters (STI
+4.595 m, Integra sedan 4.525 m), puts the tires on y = 0 with the length on z,
+welds vertices, decimates with quadric simplification for each `--targets`
+count, and writes `v`/`vn`/`f v//vn` OBJ files with smooth normals split at
+creases sharper than 35 degrees. Because the renderer has no transparency, the
+windows are opaque, so the STI's hidden engine bay and interior (87,932 triangles of
+the original 226,378) are dropped with `--drop`.
+
 ## Third-party assets
 
-- Car models: TODO, cite the source, author and license for each model.
+Car models (converted, decimated and recolored for this project):
+
+- **Subaru WRX STI:** "2018 Subaru WRX STI"
+  (https://sketchfab.com/3d-models/2018-subaru-wrx-sti-96a423cba0ff4a7f82aee9d885abb9af)
+  by Ddiaz Design (https://sketchfab.com/ddiaz-design), licensed under
+  CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/).
+  The 2018-2021 WRX STI share the same body, so it stands in for the 2020 car.
+  Our modified versions in `models/sti/` are shared under the same license.
+- **Acura Integra sedan:** "Honda Integra (DB8) Type-R"
+  (https://sketchfab.com/3d-models/honda-integra-db8-type-r-06f0eba84e9745e9aec41a985ccac915)
+  by Myedsu (https://sketchfab.com/myedsu), licensed under CC-BY-4.0
+  (http://creativecommons.org/licenses/by/4.0/). Same 1994-2001 sedan body
+  as the 2000 Acura Integra, with the Japanese-market front end.
