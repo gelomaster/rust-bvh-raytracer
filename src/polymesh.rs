@@ -1,14 +1,16 @@
 use glam::{Mat4, Vec3};
 
+use crate::bvh::Bvh;
 use crate::material::Material;
 use crate::ray::Ray;
 use crate::shape::{HitRecord, Shape};
-use crate::triangle::Triangle;
+use crate::triangle::{Triangle, TriangleHit};
 
 pub struct PolyMesh {
     vertices: Vec<Vec3>,
     normals: Vec<Vec3>,
     triangles: Vec<Triangle>,
+    bvh: Option<Bvh>,
 
     transform: Mat4,
     inverse_transform: Mat4,
@@ -24,10 +26,12 @@ impl PolyMesh {
         transform: Mat4,
         material: Material,
     ) -> Self {
+        let bvh = Bvh::build(&vertices, &triangles);
         Self {
             vertices,
             normals,
             triangles,
+            bvh,
             transform,
             inverse_transform: transform.inverse(),
             material,
@@ -45,6 +49,27 @@ impl PolyMesh {
     pub fn triangles(&self) -> &[Triangle] {
         &self.triangles
     }
+
+    pub fn without_bvh(mut self) -> Self {
+        self.bvh = None;
+        self
+    }
+
+    fn hit_brute_force(&self, local_ray: &Ray) -> Option<(usize, TriangleHit)> {
+        let mut closest_t = f32::INFINITY;
+        let mut closest = None;
+
+        for (index, triangle) in self.triangles.iter().enumerate() {
+            if let Some(hit) = triangle.hit(local_ray, &self.vertices) {
+                if hit.t < closest_t {
+                    closest_t = hit.t;
+                    closest = Some((index, hit));
+                }
+            }
+        }
+
+        closest
+    }
 }
 
 impl Shape for PolyMesh {
@@ -56,22 +81,11 @@ impl Shape for PolyMesh {
 
         let local_ray = Ray::new(local_origin, local_direction);
 
-        let mut closest_t = f32::INFINITY;
-
-        let mut closest_triangle = None;
-
-        // Assignment requires a linear search.
-        for triangle in &self.triangles {
-            if let Some(hit) = triangle.hit(&local_ray, &self.vertices) {
-                if hit.t < closest_t {
-                    closest_t = hit.t;
-
-                    closest_triangle = Some((triangle, hit));
-                }
-            }
-        }
-
-        let (triangle, hit) = closest_triangle?;
+        let (index, hit) = match &self.bvh {
+            Some(bvh) => bvh.hit(&local_ray, &self.vertices, &self.triangles),
+            None => self.hit_brute_force(&local_ray),
+        }?;
+        let triangle = &self.triangles[index];
 
         // Barycentric weights.
         let weight0 = 1.0 - hit.u - hit.v;
@@ -138,5 +152,43 @@ mod tests {
         let ray = Ray::new(Vec3::ZERO, Vec3::new(0.0, 0.0, -1.0));
 
         assert!(mesh.hit(&ray).is_some());
+    }
+
+    #[test]
+    fn bvh_matches_brute_force_on_a_transformed_mesh() {
+        let mut vertices = Vec::new();
+        let mut triangles = Vec::new();
+        for z in [-5.0, -4.0, -3.0, -2.0, -1.0] {
+            let first = vertices.len();
+            vertices.extend([
+                Vec3::new(-1.0, -1.0, z),
+                Vec3::new(1.0, -1.0, z),
+                Vec3::new(0.0, 1.0, z),
+            ]);
+            triangles.push(Triangle::new([first, first + 1, first + 2], [0; 3]));
+        }
+
+        let transform = Mat4::from_translation(Vec3::new(4.0, 3.0, 0.0))
+            * Mat4::from_scale(Vec3::new(2.0, 1.0, 4.0));
+        let mesh = PolyMesh::new(
+            vertices,
+            vec![Vec3::Z],
+            triangles,
+            transform,
+            Material::lambert(Vec3::ONE),
+        );
+        let ray = Ray::new(Vec3::new(4.0, 3.0, 0.0), -Vec3::Z);
+        let miss = Ray::new(Vec3::new(8.0, 3.0, 0.0), -Vec3::Z);
+        let accelerated = mesh.hit(&ray).unwrap();
+        assert!(mesh.hit(&miss).is_none());
+
+        let brute_force = mesh.without_bvh();
+        let reference = brute_force.hit(&ray).unwrap();
+        assert!(brute_force.hit(&miss).is_none());
+
+        assert_eq!(accelerated.t, 4.0);
+        assert_eq!(accelerated.t, reference.t);
+        assert_eq!(accelerated.point, reference.point);
+        assert_eq!(accelerated.normal, reference.normal);
     }
 }
