@@ -1,4 +1,4 @@
-"""Draws the BVH boxes of the STI over the hero image, for the poster.
+"""Draws the BVH boxes of the STI over the final garage render (default camera), for the poster.
 
 Builds the tree the same way as src/bvh.rs (median split along the axis where
 the triangle centroids spread most, leaves of 4) over the whole STI, places
@@ -6,7 +6,7 @@ the car where src/garage.rs puts it, and projects the box edges with the
 garage's default camera. In the renderer each material part has its own
 tree; one tree over the whole car is drawn here because it reads better.
 
-    python3 tools/draw_bvh.py images/hero.png images/bvh_boxes.png
+    python3 tools/draw_bvh.py images/realism_after.png images/bvh_boxes.png
 """
 import math
 import sys

@@ -9,7 +9,7 @@ Integra in a garage.
 
 ![Hero image](images/hero.png)
 
-_Hero image: 1920x1080, 64 rays per pixel, 219,276 car triangles, 19.8 min on a 4-core cloud VM._
+_Hero image: 1920x1080, 64 rays per pixel, 219,276 car triangles, 19.1 min on a 4-core cloud VM._
 
 ## Who built what
 
@@ -100,7 +100,7 @@ On the hero scene, the BVH takes the garage with 10k-triangle cars
 423.6 s with brute force to 2.57 s with the BVH (165x), with identical pixels.
 
 For the full hero image (1920x1080, 64 rays per pixel, 219,276 triangles) the
-BVH render took 19.8 min. We did not run it brute force: brute-force time grows
+BVH render took 19.1 min. We did not run it brute force: brute-force time grows
 in step with the triangle count (10x the triangles took 10x the time above),
 the full cars have 9.3x the triangles of the 10k cars while the BVH only gets
 about 1.4x slower, so brute force would be roughly 1,000x slower, about
@@ -199,7 +199,7 @@ force image check at 64x48. Results go to the CSV (`--csv`), `--save` writes
 
 ```sh
 cargo run --release -- garage                         # 1280x720, full-detail cars
-cargo run --release -- garage --size 1920x1080 --spp 64 --out images/hero.png
+cargo run --release -- garage --size 1920x1080 --spp 64 --eye 3.4,1.5,4.4 --target -0.4,0.5,-0.4 --fov 42 --out images/hero.png
 cargo run --release -- garage --fast --detail 10000 --no-bvh   # brute force (slow)
 ```
 

@@ -5,7 +5,7 @@ repository root with `cargo build --release` first.
 
 | File | Command |
 |---|---|
-| `hero.png` | `renderer garage --size 1920x1080 --spp 64 --out images/hero.png` |
+| `hero.png` | `renderer garage --size 1920x1080 --spp 64 --eye 3.4,1.5,4.4 --target -0.4,0.5,-0.4 --fov 42 --out images/hero.png` |
 | `after_bvh.png` | `renderer garage --fast --detail 10000 --out images/after_bvh.png` |
 | `before_brute_force.png` | `renderer garage --fast --detail 10000 --no-bvh --out images/before_brute_force.png` |
 | `realism_before.png` | `renderer garage --fast --out images/realism_before.png` |
@@ -15,7 +15,7 @@ repository root with `cargo build --release` first.
 | `heatmap_bvh.png` | `renderer heatmap --out images/heatmap_bvh.png` |
 | `heatmap_brute_force.png` | `renderer heatmap --no-bvh --out images/heatmap_brute_force.png` |
 | `heatmap_*_labeled.png`, `heatmap_scale.png` | The heatmaps with their numbers written on, and the color scale, for the poster |
-| `bvh_boxes.png` | `python3 tools/draw_bvh.py images/hero.png images/bvh_boxes.png` |
+| `bvh_boxes.png` | `python3 tools/draw_bvh.py images/realism_after.png images/bvh_boxes.png` |
 | `bench_*.png` | `python3 tools/plot_bench.py results/bench_results_mac.csv images --hardware "Apple M1 Pro (8 cores), macOS"` |
 
 `renderer` is `target/release/renderer` (or `cargo run --release --`).
