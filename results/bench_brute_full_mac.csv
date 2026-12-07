@@ -1,0 +1,5 @@
+scene,triangles,threads,width,height,tile_size,median_seconds,speedup,matches_reference,bvh_build_seconds,brute_force_seconds,bvh_vs_brute_diff_pixels,bvh_check_size
+sphere_1000,960,8,800,600,32,0.036853,6.198,true,0.000133,0.886338,0,800x600
+sphere_10000,10200,8,800,600,32,0.063284,5.410,true,0.002186,9.462014,0,800x600
+sphere_100000,100488,8,800,600,32,0.076696,6.071,true,0.030849,99.901025,0,800x600
+sphere_1000000,1002000,8,800,600,32,0.128670,5.116,true,0.314769,957.660393,0,800x600
