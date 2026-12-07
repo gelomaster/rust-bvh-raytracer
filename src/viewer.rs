@@ -1,12 +1,13 @@
 //! Interactive garage viewer (`renderer explore`).
 //!
 //! While the camera moves, each frame is ray traced at low resolution with no
-//! shadows, then scaled up with big pixels (the pixel size adapts so a frame
-//! takes about 60 ms). When the camera stops, a background thread sharpens
-//! the image in passes:
+//! shadows (same materials, glass and reflections as the hero render), then
+//! scaled up with big pixels (the pixel size adapts so a frame takes about
+//! 60 ms). When the camera stops, a background thread sharpens the image:
 //!
-//!   1. half resolution, shadows on
-//!   2. full resolution, shadows on (same image as the `garage` render)
+//!   1. half resolution, soft shadows, reflections, glass, ambient occlusion
+//!   2. full resolution, one jittered ray per pixel per pass, averaged; after
+//!      `samples_per_pixel` passes (16) it matches the `garage` render
 //!
 //! Moving again cancels the refinement (checked per tile) and goes back to
 //! fast frames. Tiles are rendered in parallel with rayon, like `render_tiled`.
@@ -28,8 +29,8 @@ use rayon::prelude::*;
 
 use crate::camera::Camera;
 use crate::garage;
-use crate::render::{display_color, make_tiles, shade_pixel_with};
-use crate::scene::Scene;
+use crate::render::{display_color, make_tiles, radiance_with, Rng};
+use crate::scene::{RenderSettings, Scene};
 
 pub struct ViewerConfig {
     pub width: usize,
@@ -113,23 +114,45 @@ struct Shared {
     stage: AtomicUsize,
     tiles_done: AtomicUsize,
     tiles_total: AtomicUsize,
+    /// Rays per pixel averaged so far in the full-resolution pass.
+    samples: AtomicUsize,
+    samples_total: AtomicUsize,
+}
+
+/// What a pass traces for each pixel.
+#[derive(Clone, Copy)]
+enum PassKind {
+    /// One ray through the block center with the given settings, shown as is.
+    Single,
+    /// One jittered ray per pixel (sample number `k`), added to the running
+    /// average in the accumulation buffer, so the image gets less noisy with
+    /// every pass. This converges to the same look as the `garage` render.
+    Accumulate(u32),
 }
 
 struct Pass<'a> {
     scene: &'a Scene,
+    settings: RenderSettings,
     /// Each traced pixel covers `block` x `block` window pixels.
     block: usize,
-    shadows: bool,
+    kind: PassKind,
 }
 
 /// Traces one pass into the shared display. Returns false if the camera
-/// moved before the pass finished.
-fn render_pass(shared: &Shared, pool: &rayon::ThreadPool, cam: &FlyCamera, pass: &Pass, generation: u64) -> bool {
+/// moved before the pass finished. `accum` holds the running sum of linear
+/// colors for `Accumulate` passes (window resolution).
+fn render_pass(
+    shared: &Shared,
+    pool: &rayon::ThreadPool,
+    cam: &FlyCamera,
+    pass: &Pass,
+    accum: Option<&Mutex<Vec<Vec3>>>,
+    generation: u64,
+) -> bool {
     let (w, h) = (shared.width, shared.height);
     let rw = w.div_ceil(pass.block);
     let rh = h.div_ceil(pass.block);
     let camera = cam.camera(w as f32 / h as f32);
-    let eye = camera.eye();
     let tiles = make_tiles(rw as u32, rh as u32, 16);
 
     shared.tiles_done.store(0, Ordering::Relaxed);
@@ -144,17 +167,38 @@ fn render_pass(shared: &Shared, pool: &rayon::ThreadPool, cam: &FlyCamera, pass:
             let mut colors = Vec::with_capacity((tile.width * tile.height) as usize);
             for y in tile.y0..tile.y0 + tile.height {
                 for x in tile.x0..tile.x0 + tile.width {
-                    // Sample the center of the block in window coordinates so
-                    // coarse and fine passes line up.
-                    let cx = (x as f32 + 0.5) * pass.block as f32;
-                    let cy = (y as f32 + 0.5) * pass.block as f32;
-                    let ray = camera.ray(cx / w as f32, 1.0 - cy / h as f32);
-                    let color = match pass.scene.closest_hit(&ray) {
-                        Some(hit) => shade_pixel_with(&hit, pass.scene, eye, pass.shadows),
-                        None => pass.scene.background,
+                    let (jx, jy, mut rng) = match pass.kind {
+                        PassKind::Single => (0.5, 0.5, Rng::for_pixel(x, y)),
+                        PassKind::Accumulate(k) => {
+                            let mut rng = Rng::for_sample(x, y, k);
+                            let (jx, jy) = if k == 0 { (0.5, 0.5) } else { (rng.next_f32(), rng.next_f32()) };
+                            (jx, jy, rng)
+                        }
                     };
-                    let rgb = display_color(pass.scene, color).0;
-                    colors.push(((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32);
+                    // Sample inside the block in window coordinates so coarse
+                    // and fine passes line up.
+                    let cx = (x as f32 + jx) * pass.block as f32;
+                    let cy = (y as f32 + jy) * pass.block as f32;
+                    let ray = camera.ray(cx / w as f32, 1.0 - cy / h as f32);
+                    colors.push(radiance_with(&ray, pass.scene, &pass.settings, 0, &mut rng));
+                }
+            }
+
+            // Running average for accumulation passes.
+            if let (Some(accum), PassKind::Accumulate(k)) = (accum, pass.kind) {
+                let mut sum = accum.lock().unwrap();
+                let mut i = 0;
+                for y in tile.y0..tile.y0 + tile.height {
+                    for x in tile.x0..tile.x0 + tile.width {
+                        let idx = y as usize * w + x as usize;
+                        if k == 0 {
+                            sum[idx] = colors[i];
+                        } else {
+                            sum[idx] += colors[i];
+                        }
+                        colors[i] = sum[idx] / (k + 1) as f32;
+                        i += 1;
+                    }
                 }
             }
 
@@ -165,7 +209,8 @@ fn render_pass(shared: &Shared, pool: &rayon::ThreadPool, cam: &FlyCamera, pass:
             let mut i = 0;
             for y in tile.y0..tile.y0 + tile.height {
                 for x in tile.x0..tile.x0 + tile.width {
-                    let c = colors[i];
+                    let rgb = display_color(pass.scene, colors[i]).0;
+                    let c = ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32;
                     i += 1;
                     let (px, py) = (x as usize * pass.block, y as usize * pass.block);
                     for dy in 0..pass.block.min(h - py) {
@@ -180,6 +225,13 @@ fn render_pass(shared: &Shared, pool: &rayon::ThreadPool, cam: &FlyCamera, pass:
     });
 
     shared.generation.load(Ordering::Acquire) == generation
+}
+
+/// Cheap settings for frames while the camera moves: no shadows or ambient
+/// occlusion, one reflection / glass bounce. Colors and glass match the
+/// final render.
+fn moving_settings(scene: &Scene) -> RenderSettings {
+    RenderSettings { shadows: false, ao_samples: 0, max_depth: 1, light_samples: 1, ..scene.settings }
 }
 
 // ---- Main loop -------------------------------------------------------------
@@ -203,6 +255,8 @@ pub fn run(config: ViewerConfig) -> Result<(), Box<dyn Error>> {
         stage: AtomicUsize::new(0),
         tiles_done: AtomicUsize::new(0),
         tiles_total: AtomicUsize::new(1),
+        samples: AtomicUsize::new(0),
+        samples_total: AtomicUsize::new(1),
     });
 
     // Refine thread: waits for "camera stopped" jobs and sharpens the image.
@@ -216,21 +270,31 @@ pub fn run(config: ViewerConfig) -> Result<(), Box<dyn Error>> {
                     job = newer;
                 }
                 let (cam, generation) = job;
-                let passes = [
-                    Pass { scene: &scene, block: 2, shadows: true },
-                    Pass { scene: &scene, block: 1, shadows: true },
-                ];
-                for (i, pass) in passes.iter().enumerate() {
-                    if shared.generation.load(Ordering::Acquire) != generation {
+                let total = scene.settings.samples_per_pixel.max(1);
+                let single = RenderSettings { light_samples: 1, ..scene.settings };
+
+                // 1: quick half-resolution preview with shadows and reflections.
+                shared.stage.store(1, Ordering::Relaxed);
+                let half = Pass { scene: &scene, settings: single, block: 2, kind: PassKind::Single };
+                if !render_pass(&shared, &pool, &cam, &half, None, generation) {
+                    continue;
+                }
+
+                // 2: full resolution, one more ray per pixel each pass, averaged.
+                let accum = Mutex::new(vec![Vec3::ZERO; shared.width * shared.height]);
+                let mut finished = true;
+                for k in 0..total {
+                    shared.stage.store(2, Ordering::Relaxed);
+                    shared.samples.store(k as usize + 1, Ordering::Relaxed);
+                    shared.samples_total.store(total as usize, Ordering::Relaxed);
+                    let pass = Pass { scene: &scene, settings: single, block: 1, kind: PassKind::Accumulate(k) };
+                    if !render_pass(&shared, &pool, &cam, &pass, Some(&accum), generation) {
+                        finished = false;
                         break;
                     }
-                    shared.stage.store(i + 1, Ordering::Relaxed);
-                    if !render_pass(&shared, &pool, &cam, pass, generation) {
-                        break;
-                    }
-                    if i == passes.len() - 1 {
-                        shared.stage.store(3, Ordering::Relaxed);
-                    }
+                }
+                if finished {
+                    shared.stage.store(3, Ordering::Relaxed);
                 }
             }
         });
@@ -336,8 +400,8 @@ pub fn run(config: ViewerConfig) -> Result<(), Box<dyn Error>> {
             shared.stage.store(0, Ordering::Relaxed);
 
             let start = Instant::now();
-            let fast = Pass { scene: &scene, block: fast_block, shadows: false };
-            render_pass(&shared, &pool, &cam, &fast, generation);
+            let fast = Pass { scene: &scene, settings: moving_settings(&scene), block: fast_block, kind: PassKind::Single };
+            render_pass(&shared, &pool, &cam, &fast, None, generation);
 
             // Keep moving frames near the time budget by changing pixel size.
             let took = start.elapsed().as_secs_f64();
@@ -373,9 +437,14 @@ fn title(shared: &Shared, fast_block: usize, fast_ms: f64) -> String {
     };
     let status = match shared.stage.load(Ordering::Relaxed) {
         0 => format!("moving: 1/{fast_block} res, no shadows, {fast_ms:.0} ms/frame"),
-        1 => format!("sharpening 1/2: half res + shadows {}%", progress()),
-        2 => format!("sharpening 2/2: full res {}%", progress()),
-        _ => "sharp".to_string(),
+        1 => format!("sharpening: half res preview {}%", progress()),
+        2 => format!(
+            "sharpening: full res, ray {}/{} per pixel {}%",
+            shared.samples.load(Ordering::Relaxed),
+            shared.samples_total.load(Ordering::Relaxed),
+            progress()
+        ),
+        _ => "sharp (same quality as garage)".to_string(),
     };
     format!("Garage explorer | {status} | WASD move, drag/arrows look, P print camera, Enter save")
 }
@@ -391,7 +460,8 @@ fn print_controls() {
   P              print the camera as a `garage` command (saved to camera.txt)
   Enter          save what the window shows as explore_N.png
   Esc            quit
-Stop moving and the image sharpens: half res with shadows, then full res.
+Stop moving and the image sharpens: a half-res preview, then full res that
+gets less noisy with each pass (16 rays per pixel, same as `garage`).
 The window title shows the progress.\n"
     );
 }
@@ -408,5 +478,52 @@ mod tests {
         let expected = (target - eye).normalize();
         assert!((cam.forward() - expected).length() < 1e-5);
         assert!(cam.right().dot(cam.forward()).abs() < 1e-5);
+    }
+
+    /// Accumulated passes must average to the same colors the window shows,
+    /// and the fast and refine passes must fill every pixel.
+    #[test]
+    fn refine_passes_fill_and_average() {
+        use crate::light::PointLight;
+        use crate::material::Material;
+        use crate::mesh_gen::uv_sphere_mesh;
+        use glam::Mat4;
+
+        let mut scene = Scene::new(Vec3::splat(0.3));
+        scene.settings = garage::hero_settings();
+        scene.add_shape(uv_sphere_mesh(16, 8, Mat4::IDENTITY, Material::lambert(Vec3::new(0.8, 0.3, 0.2)).with_reflection(0.05, 0.0)));
+        scene.add_light(PointLight::area(Vec3::new(-2.0, 3.0, 3.0), Vec3::X, Vec3::Z, Vec3::ONE, 1.0));
+
+        let (w, h) = (40, 30);
+        let shared = Shared {
+            width: w,
+            height: h,
+            display: Mutex::new(vec![0; w * h]),
+            generation: AtomicU64::new(1),
+            stage: AtomicUsize::new(0),
+            tiles_done: AtomicUsize::new(0),
+            tiles_total: AtomicUsize::new(1),
+            samples: AtomicUsize::new(0),
+            samples_total: AtomicUsize::new(1),
+        };
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap();
+        let cam = FlyCamera::looking_at(Vec3::new(0.0, 0.0, 4.0), Vec3::ZERO, 40.0);
+
+        let fast = Pass { scene: &scene, settings: moving_settings(&scene), block: 3, kind: PassKind::Single };
+        assert!(render_pass(&shared, &pool, &cam, &fast, None, 1));
+        assert!(shared.display.lock().unwrap().iter().all(|&c| c != 0));
+
+        let accum = Mutex::new(vec![Vec3::ZERO; w * h]);
+        for k in 0..4 {
+            let pass = Pass { scene: &scene, settings: scene.settings, block: 1, kind: PassKind::Accumulate(k) };
+            assert!(render_pass(&shared, &pool, &cam, &pass, Some(&accum), 1));
+        }
+        let display = shared.display.lock().unwrap();
+        let sums = accum.lock().unwrap();
+        for i in 0..w * h {
+            let rgb = display_color(&scene, sums[i] / 4.0).0;
+            let c = ((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32;
+            assert_eq!(display[i], c);
+        }
     }
 }

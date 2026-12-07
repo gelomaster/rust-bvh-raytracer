@@ -4,7 +4,7 @@ use rayon::prelude::*;
 
 use crate::camera::Camera;
 use crate::film::Film;
-use crate::scene::Scene;
+use crate::scene::{RenderSettings, Scene};
 use crate::ray::Ray;
 use crate::shape::HitRecord;
 
@@ -129,6 +129,11 @@ impl Rng {
         Rng(hash_u32(x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77) ^ 0x2545_F491))
     }
 
+    /// Separate stream for sample number `k` of a pixel (progressive rendering).
+    pub fn for_sample(x: u32, y: u32, k: u32) -> Self {
+        Rng(hash_u32(Rng::for_pixel(x, y).0 ^ k.wrapping_mul(0x27D4_EB2F)))
+    }
+
     /// Uniform number in [0, 1).
     pub fn next_f32(&mut self) -> f32 {
         self.0 = self.0.wrapping_add(0x9E37_79B9);
@@ -161,7 +166,7 @@ fn fresnel(f0: f32, cos_theta: f32) -> f32 {
 }
 
 /// Direct lighting (Lambert + Blinn-Phong) with soft shadows from area lights.
-fn direct_light(hit: &HitRecord, scene: &Scene, base: Vec3, view_direction: Vec3, light_samples: u32, rng: &mut Rng) -> Vec3 {
+fn direct_light(hit: &HitRecord, scene: &Scene, base: Vec3, view_direction: Vec3, light_samples: u32, shadows: bool, rng: &mut Rng) -> Vec3 {
     let mut color = Vec3::ZERO;
 
     for light in &scene.lights {
@@ -181,7 +186,11 @@ fn direct_light(hit: &HitRecord, scene: &Scene, base: Vec3, view_direction: Vec3
                 continue;
             }
 
-            let visibility = scene.light_transmittance(hit.point, hit.normal, light_position);
+            let visibility = if shadows {
+                scene.light_transmittance(hit.point, hit.normal, light_position)
+            } else {
+                Vec3::ONE
+            };
             if visibility == Vec3::ZERO {
                 continue;
             }
@@ -204,10 +213,14 @@ fn direct_light(hit: &HitRecord, scene: &Scene, base: Vec3, view_direction: Vec3
 /// Color seen along `ray`: direct light, ambient occlusion, emission, and
 /// recursive Fresnel reflection and glass transmission.
 pub fn radiance(ray: &Ray, scene: &Scene, depth: u32, rng: &mut Rng) -> Vec3 {
+    radiance_with(ray, scene, &scene.settings, depth, rng)
+}
+
+/// `radiance` with explicit settings (the viewer uses cheaper ones while moving).
+pub fn radiance_with(ray: &Ray, scene: &Scene, settings: &RenderSettings, depth: u32, rng: &mut Rng) -> Vec3 {
     let Some(hit) = scene.closest_visible_hit(ray) else {
         return scene.background;
     };
-    let settings = &scene.settings;
     let m = hit.material;
     let d = ray.direction().normalize();
     let view_direction = -d;
@@ -234,7 +247,7 @@ pub fn radiance(ray: &Ray, scene: &Scene, depth: u32, rng: &mut Rng) -> Vec3 {
 
     // Deeper bounces get one shadow ray per light to keep render time down.
     let light_samples = if depth == 0 { settings.light_samples } else { 1 };
-    let surface = base * ambient + direct_light(&hit, scene, base, view_direction, light_samples, rng);
+    let surface = base * ambient + direct_light(&hit, scene, base, view_direction, light_samples, settings.shadows, rng);
 
     let can_bounce = depth < settings.max_depth;
     let f = if m.reflectivity > 0.0 { fresnel(m.reflectivity, cos_theta) } else { 0.0 };
@@ -252,7 +265,7 @@ pub fn radiance(ray: &Ray, scene: &Scene, depth: u32, rng: &mut Rng) -> Vec3 {
                 dir = blurred;
             }
         }
-        radiance(&Ray::new(hit.point + hit.normal * 0.001, dir), scene, depth + 1, rng) * reflection_tint
+        radiance_with(&Ray::new(hit.point + hit.normal * 0.001, dir), scene, settings, depth + 1, rng) * reflection_tint
     } else {
         Vec3::ZERO
     };
@@ -263,7 +276,7 @@ pub fn radiance(ray: &Ray, scene: &Scene, depth: u32, rng: &mut Rng) -> Vec3 {
         // Thin glass: light passes straight through (no bending), tinted,
         // plus a Fresnel reflection on top and a bit of surface shading.
         let through = if can_bounce {
-            radiance(&Ray::new(hit.point - hit.normal * 0.001, d), scene, depth + 1, rng)
+            radiance_with(&Ray::new(hit.point - hit.normal * 0.001, d), scene, settings, depth + 1, rng)
         } else {
             scene.background
         };
@@ -497,6 +510,7 @@ mod tests {
             ambient: 0.1,
             tone_map: true,
             exposure: 1.0,
+            shadows: true,
         };
         let paint = Material::new(Vec3::new(0.8, 0.2, 0.2), Vec3::splat(0.4), 64.0).with_reflection(0.05, 0.0);
         let glass = Material::new(Vec3::splat(0.02), Vec3::splat(0.9), 400.0).with_reflection(0.04, 0.0).with_transmission(0.7);
