@@ -57,13 +57,14 @@ Usage:
                   [--detail full|10000|50000] [--out garage.png]
                   [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast]
       Render the hero image: both cars in the garage. --detail picks the
-      model folder under models/<car>/ (default 10000, the decimated cars).
+      model folder under models/<car>/ (default full, the original cars;
+      10000 and 50000 are simplified copies).
       --spp sets rays per pixel for antialiasing and soft shadows (rounded
       down to a square: 1, 4, 9, 16, 25...). --fast renders the quick
       preview look (1 ray per pixel, hard shadows, no reflections).
       --eye/--target/--fov set the camera (the explore viewer prints these).
 
-  renderer explore [--size 960x540] [--detail 10000] [--threads N]
+  renderer explore [--size 960x540] [--detail full] [--threads N]
       Interactive garage viewer. Fly the camera around with WASD + mouse,
       stop moving to let the image sharpen, press P to print the camera as
       a garage command (also saved to camera.txt), Enter to save a PNG.
@@ -235,7 +236,7 @@ fn run_explore(args: &Args) -> Result<(), Box<dyn Error>> {
         width: width as usize,
         height: height as usize,
         threads: args.one("threads", all_cores())?,
-        detail: args.one("detail", "10000".to_string())?,
+        detail: args.one("detail", "full".to_string())?,
     })
 }
 
@@ -247,7 +248,7 @@ fn run_explore(_args: &Args) -> Result<(), Box<dyn Error>> {
 fn run_garage(args: &Args) -> Result<(), Box<dyn Error>> {
     let threads = args.one("threads", all_cores())?;
     let tile = args.one("tile", DEFAULT_TILE)?;
-    let detail = args.one("detail", "10000".to_string())?;
+    let detail = args.one("detail", "full".to_string())?;
     let out = args.one("out", "garage.png".to_string())?;
     let (width, height) = parse_size(args, (1280, 720))?;
 

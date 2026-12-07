@@ -199,7 +199,24 @@ def write_plain_obj(path, meshes):
     return total
 
 
-def export(parts, out_dir, keep_ratio=1.0):
+def part_ratios(parts, target, hidden):
+    """Keep ratio for each part so the total is about `target` triangles.
+    Parts matching `hidden` (the interior, only seen through the glass)
+    are simplified 6x harder, so the body and lights keep their shape."""
+    weights = {k: (1 / 6 if hidden and hidden.search(k) else 1.0) for k in parts}
+    sizes = {k: len(p[4]) for k, p in parts.items()}
+
+    def total(r):
+        return sum(n if n < 50 else min(1.0, r * weights[k]) * n for k, n in sizes.items())
+
+    lo, hi = 0.0, 6.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if total(mid) < target else (lo, mid)
+    return {k: min(1.0, lo * weights[k]) for k in parts}
+
+
+def export(parts, out_dir, ratios=None):
     part_dir = os.path.join(out_dir, "parts")
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(part_dir)
@@ -208,7 +225,8 @@ def export(parts, out_dir, keep_ratio=1.0):
         "# color is the glTF baseColorFactor (linear RGBA); texture is in ../textures/.",
     ]
     plain, total = [], 0
-    for _, (info, v, n, uv, f) in parts.items():
+    for key, (info, v, n, uv, f) in parts.items():
+        keep_ratio = ratios[key] if ratios else 1.0
         v, n, uv, f = decimate(v, n, uv, f, keep_ratio)
         file = f"{info['name']}.obj"
         write_obj(os.path.join(part_dir, file), v, n, uv, f)
@@ -240,6 +258,7 @@ def main():
     ap.add_argument("--targets", default="10000,50000")
     ap.add_argument("--drop", default="", help="regex of material names to leave out, e.g. the hidden engine")
     ap.add_argument("--paint", default=DEFAULT_PAINT, help="regex of material names that are body paint")
+    ap.add_argument("--hidden", default="interior", help="regex of materials only seen through glass; simplified harder")
     ap.add_argument("--flip", action="store_true", help="turn the car 180 degrees")
     args = ap.parse_args()
 
@@ -248,6 +267,7 @@ def main():
     os.makedirs(texture_dir)
 
     drop = re.compile(args.drop, re.I) if args.drop else None
+    hidden = re.compile(args.hidden, re.I) if args.hidden else None
     parts = collect(args.model, texture_dir, drop, re.compile(args.paint, re.I))
     parts = normalize(parts, args.length, args.flip)
     total = sum(len(p[4]) for p in parts.values())
@@ -256,7 +276,7 @@ def main():
     export(parts, os.path.join(args.out_dir, "full"))
     for n in [int(x) for x in args.targets.split(",") if x]:
         if n < total:
-            export(parts, os.path.join(args.out_dir, str(n)), n / total)
+            export(parts, os.path.join(args.out_dir, str(n)), part_ratios(parts, n, hidden))
 
 
 if __name__ == "__main__":

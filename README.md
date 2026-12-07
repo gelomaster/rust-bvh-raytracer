@@ -66,9 +66,9 @@ add an accel option to `BenchConfig` and run each scene both ways; the existing
 ## Garage hero scene (`src/garage.rs`)
 
 ```sh
-cargo run --release -- garage                         # 1280x720, ~10k-triangle cars
+cargo run --release -- garage                         # 1280x720, full-detail cars
 cargo run --release -- garage --detail 50000 --size 1920x1080 --out hero.png
-cargo run --release -- garage --detail full          # very slow without the BVH
+cargo run --release -- garage --detail 10000         # simplified cars (for brute-force comparisons)
 ```
 
 A two-car garage built from planes (floor, walls, ceiling, door) and box
@@ -109,9 +109,9 @@ matches the single-threaded one exactly (tested in `render.rs`).
 
 | `--detail` | STI triangles | Integra triangles |
 |---|---|---|
-| `10000` (default) | 11,359 | 10,235 |
+| `10000` | 13,093 | 10,235 |
 | `50000` | 50,060 | 24,766 (full; no 50k version) |
-| `full` | 194,510 | 24,766 |
+| `full` (default) | 194,510 | 24,766 |
 
 `models/<car>/<detail>/all.obj` is the whole car as one untextured mesh, for
 `bench --obj` (for example `--obj models/sti/10000/all.obj,models/integra/full/all.obj`).
@@ -130,7 +130,7 @@ cargo run --release -- garage --eye 0.33,1.25,6.71 --target -2.36,0.97,5.40 --fo
 ### Interactive viewer (`src/viewer.rs`)
 
 ```sh
-cargo run --release -- explore                       # 960x540 window, 10k cars
+cargo run --release -- explore                       # 960x540 window, full-detail cars
 cargo run --release -- explore --size 1280x720 --detail 50000
 ```
 
@@ -178,7 +178,10 @@ textures. It scales the car to its real length in meters (STI 4.595 m,
 Integra sedan 4.525 m) and puts the tires on y = 0 with the length on z.
 `full` keeps the original triangles and normals; each `--targets` count is
 decimated per material with quadric simplification, taking UVs from the
-nearest original vertex. Materials matching `--paint` (default `paint`) are
+nearest original vertex. Parts matching `--hidden` (default `interior`, only
+seen through the glass) are simplified 6x harder so the body keeps its shape.
+With the BVH the full cars render about as fast as the simplified ones, so
+`full` is the default. Materials matching `--paint` (default `paint`) are
 the body paint that the scene recolors. Only the STI's engine (hidden under
 the closed hood) is dropped; the interior stays because the windows are
 see-through now.
