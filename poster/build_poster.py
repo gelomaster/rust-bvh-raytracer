@@ -194,7 +194,7 @@ class Column:
 
 
 def bench_numbers():
-    rows = list(csv.DictReader(open(os.path.join(ROOT, "results", "bench_results_cloud_4core.csv"))))
+    rows = list(csv.DictReader(open(os.path.join(ROOT, "results", "bench_results_mac.csv"))))
     get = lambda scene, t: next(r for r in rows if r["scene"] == scene and int(r["threads"]) == t)
     return get
 
@@ -219,7 +219,7 @@ def main():
     get = bench_numbers()
     s10k1 = get("sphere_10000", 1)
     m1 = get("sphere_1000000", 1)
-    sti1, sti4 = get("sti_full", 1), get("sti_full", 4)
+    sti1, sti8 = get("sti_full", 1), get("sti_full", 8)
     brute = float(s10k1["brute_force_seconds"])
     bvh = float(s10k1["median_seconds"])
 
@@ -278,7 +278,7 @@ def main():
          "any tile size give exactly the single-threaded image (tested)."),
     ])
     c.header("Before and After: BVH")
-    c.image(os.path.join(IMG, "before_brute_force.png"), "Before: brute force, 423.6 s (1280x720, 1 ray/pixel, 23,736 triangles, 4 threads).")
+    c.image(os.path.join(IMG, "before_brute_force.png"), "Before: brute force, 423.6 s (1280x720, 1 ray/pixel, 23,736 triangles, 4-core cloud VM).")
     c.image(os.path.join(IMG, "after_bvh.png"), "After: BVH, 2.57 s, 165x faster. Same camera, 0 differing pixels.")
     c.header("Distributed ray tracing")
     c.pair(os.path.join(IMG, "realism_before.png"), os.path.join(IMG, "realism_after.png"),
@@ -290,25 +290,26 @@ def main():
     c.header("Analysis and Results")
     c.text([
         ("Conditions: ", "800x600, 1 ray/pixel, 2 point lights with shadows, 32 px tiles, "
-         "median of 3 runs, 4-core Intel Xeon 2.1 GHz cloud VM."),
+         "median of 5 runs, Apple M1 Pro laptop (8 cores: 6 performance, 2 efficiency)."),
     ], size=25)
     c.image(os.path.join(IMG, "bench_bvh_vs_brute.png"))
     c.text([
         (f"{brute / bvh:.0f}x faster ", f"at 10,200 triangles on 1 thread: {brute:.1f} s brute force vs "
          f"{bvh:.2f} s with the BVH."),
         ("Scales with log n: ", f"1,002,000 triangles render in {float(m1['median_seconds']):.2f} s; "
-         "brute force would take hours (it grows linearly: 10x triangles, 9x time)."),
+         "brute force would take hours (it grows linearly: 10x triangles, 10x time)."),
         ("Identical: ", "0 differing pixels BVH vs brute force on every scene."),
     ])
     c.image(os.path.join(IMG, "bench_thread_speedup.png"))
     c.text([
-        ("Threads: ", f"2 threads 1.6-2.0x, 4 threads 3.1-3.8x (STI: {float(sti1['median_seconds']):.2f} s to "
-         f"{float(sti4['median_seconds']):.2f} s). 8 threads add nothing on 4 cores."),
+        ("Threads: ", f"2 threads 1.8-2.0x, 4 threads 3.5-3.8x, 8 threads 4.4-6.3x (STI: "
+         f"{float(sti1['median_seconds']):.2f} s to {float(sti8['median_seconds']):.3f} s). 8 threads fall short of 8x "
+         "because 2 of the 8 cores are slower efficiency cores. Every thread count gives the identical image."),
     ])
     c.header("Summary")
     c.text([
         "A median-split BVH made our renderer hundreds of times faster with no change to "
-        "the image, and tiles on 4 threads add another 3-4x. Together they make the "
+        "the image, and tiles on 8 threads add another 4-6x. Together they make the "
         "hero image, with 16 rays per pixel and 219k triangles, practical.",
     ])
 
@@ -316,7 +317,7 @@ def main():
     c.end()
     c = Column(slide, 3)
     c.header("Hero Image")
-    c.image(os.path.join(IMG, "hero.png"), "2020 Subaru WRX STI and 2000 Acura Integra. 1920x1080, 64 rays/pixel, 219,276 triangles, 19.8 min on 4 cores.")
+    c.image(os.path.join(IMG, "hero.png"), "2020 Subaru WRX STI and 2000 Acura Integra. 1920x1080, 64 rays/pixel, 219,276 triangles, 19.8 min on a 4-core cloud VM.")
     c.header("Bug and Fix")
     c.pair(os.path.join(IMG, "bug_torn_sti.png"), os.path.join(IMG, "bug_fixed.png"),
            "Bug: STI simplified evenly; the interior used the budget",

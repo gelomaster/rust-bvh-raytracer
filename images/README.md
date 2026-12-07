@@ -12,6 +12,6 @@ repository root with `cargo build --release` first.
 | `realism_after.png` | `renderer garage --out images/realism_after.png` |
 | `bug_fixed.png` | `renderer garage --detail 10000 --spp 16 --eye -0.9,1.0,4.2 --target -1.6,0.5,0 --fov 38 --out images/bug_fixed.png` |
 | `bug_torn_sti.png` | Same camera, with the STI converted the old way: `python tools/convert_car.py sti/scene.gltf <dir>/models/sti --length 4.595 --targets 10000 --drop Engine --hidden ""`, then the command above run from `<dir>` |
-| `bench_*.png` | `python tools/plot_bench.py results/bench_results_cloud_4core.csv images --hardware "..."` |
+| `bench_*.png` | `python3 tools/plot_bench.py results/bench_results_mac.csv images --hardware "Apple M1 Pro (8 cores), macOS"` |
 
 `renderer` is `target/release/renderer` (or `cargo run --release --`).
