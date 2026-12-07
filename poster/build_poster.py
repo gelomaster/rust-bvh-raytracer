@@ -149,6 +149,31 @@ class Column:
                 self._font(r, size)
         self.y += h + gap
 
+    def stats(self, items):
+        """Big-number callouts: (number, label) rows, number on the left in navy."""
+        num_w = 3.6
+        label_w = COL_W - 2 * PAD - num_w - 0.2
+        for number, label in items:
+            h = max(1.0, text_height([label], 24, label_w))
+            box = self.slide.shapes.add_textbox(Inches(self.x + PAD), Inches(self.y), Inches(num_w), Inches(h))
+            tf = box.text_frame
+            tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+            tf.paragraphs[0].alignment = 1  # left
+            r = tf.paragraphs[0].add_run()
+            r.text = number
+            r.font.bold = True
+            self._font(r, 54, NAVY)
+            box = self.slide.shapes.add_textbox(Inches(self.x + PAD + num_w + 0.2), Inches(self.y + 0.08),
+                                                Inches(label_w), Inches(h))
+            tf = box.text_frame
+            tf.word_wrap = True
+            tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+            r = tf.paragraphs[0].add_run()
+            r.text = label
+            self._font(r, 24)
+            self.y += h + 0.3
+        self.y += 0.1
+
     def end(self):
         """Spread the space left at the bottom of the panel evenly between the sections."""
         extra = BOTTOM - 0.3 - self.y
@@ -318,10 +343,13 @@ def main():
     c = Column(slide, 3)
     c.header("Hero Image")
     c.image(os.path.join(IMG, "hero.png"), "2020 Subaru WRX STI and 2000 Acura Integra. 1920x1080, 64 rays/pixel, 219,276 triangles, 19.8 min on a 4-core cloud VM.")
-    c.header("Bug and Fix")
-    c.pair(os.path.join(IMG, "bug_torn_sti.png"), os.path.join(IMG, "bug_fixed.png"),
-           "Bug: STI simplified evenly; the interior used the budget",
-           "Fix: interior simplified 6x harder, body keeps its shape")
+    c.header("What the BVH Buys Us")
+    c.stats([
+        ("19.8 min", "hero image with the BVH (measured)"),
+        ("~2 weeks", "same image without it (estimated: brute force grows with triangle count, ~1,000x here)"),
+        ("165x", "garage with 10k cars: 423.6 s brute force vs 2.57 s BVH, identical pixels (measured)"),
+        (f"{brute / bvh:.0f}x", f"10,200-triangle sphere: {brute:.1f} s vs {bvh:.2f} s on 1 thread (measured)"),
+    ])
     c.header("Key References")
     c.text([
         "[1] Kay and Kajiya, \"Ray Tracing Complex Scenes,\" SIGGRAPH 1986. Slab test.",

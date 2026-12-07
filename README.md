@@ -99,6 +99,13 @@ On the hero scene, the BVH takes the garage with 10k-triangle cars
 (`garage --fast --detail 10000`, 1280x720, 1 ray per pixel, 4 threads) from
 423.6 s with brute force to 2.57 s with the BVH (165x), with identical pixels.
 
+For the full hero image (1920x1080, 64 rays per pixel, 219,276 triangles) the
+BVH render took 19.8 min. We did not run it brute force: brute-force time grows
+in step with the triangle count (10x the triangles took 10x the time above),
+the full cars have 9.3x the triangles of the 10k cars while the BVH only gets
+about 1.4x slower, so brute force would be roughly 1,000x slower, about
+**2 weeks** on the same machine (an estimate, not a measurement).
+
 ## Images
 
 All images are full resolution in `images/`, rendered by the commands in
