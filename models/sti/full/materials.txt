@@ -1,0 +1,28 @@
+# One line per part: tab-separated key=value fields, written by tools/convert_car.py.
+# color is the glTF baseColorFactor (linear RGBA); texture is in ../textures/.
+file=parts/subSubaru_WRXSTITNR0_2018PaintTNR_Material1.obj	color=0.0000,0.0863,0.3804,1.0000	metallic=0.6385	roughness=0.0472	alpha=OPAQUE	transmission=0.0000	texture=-	paint=yes
+file=parts/subSubaru_WRXSTITNR0_2018Hood0a_Grille1_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.6263	roughness=0.4800	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018Hood0a_Grille1_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Coloured_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.8152	roughness=0.1752	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018Coloured_Material1.png	paint=no
+file=parts/glass_surr.obj	color=0.0000,0.0000,0.0000,1.0000	metallic=0.5714	roughness=0.0000	alpha=OPAQUE	transmission=0.0000	texture=-	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Window_Material1.obj	color=0.0000,0.0000,0.0000,0.2510	metallic=0.0000	roughness=0.0000	alpha=BLEND	transmission=1.0000	texture=-	paint=no
+file=parts/glass_light.obj	color=0.0000,0.0000,0.0000,0.6431	metallic=0.0000	roughness=0.0000	alpha=BLEND	transmission=0.0000	texture=-	paint=no
+file=parts/red_glass.obj	color=0.5020,0.0000,0.0000,0.2510	metallic=0.0000	roughness=0.0000	alpha=BLEND	transmission=1.0000	texture=-	paint=no
+file=parts/orange_glass.obj	color=0.5020,0.1137,0.0000,0.2510	metallic=0.0000	roughness=0.0000	alpha=BLEND	transmission=1.0000	texture=-	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018ManufacturerPlateA_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.0000	roughness=0.9371	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018ManufacturerPlateA_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018LightA_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.8518	roughness=0.1874	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018LightA_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Grille4A_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.6568	roughness=0.3337	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018Grille4A_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Grille2A_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.7848	roughness=0.5958	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018Grille2A_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Grille1A_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.8031	roughness=0.4312	alpha=BLEND	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018Grille1A_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Carbon1M_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.4000	roughness=0.4800	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018Carbon1M_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Base_Material1.obj	color=0.0000,0.0000,0.0000,1.0000	metallic=0.0000	roughness=0.8091	alpha=OPAQUE	transmission=0.0000	texture=-	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018BadgeA_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.8762	roughness=0.1752	alpha=BLEND	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018BadgeA_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018InteriorA_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.6446	roughness=0.4251	alpha=BLEND	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018InteriorA_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018InteriorTillingA_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.6690	roughness=0.3581	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018InteriorTillingA_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Grille9A_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.8762	roughness=0.5470	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018Grille9A_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018Grille8A_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.8091	roughness=0.5470	alpha=OPAQUE	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018Grille8A_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018_CallipersCalliperBadgeA_Material1.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.5531	roughness=0.5958	alpha=BLEND	transmission=0.0000	texture=subSubaru_WRXSTITNR0_2018_CallipersCalliperBadgeA_Material1.png	paint=no
+file=parts/subSubaru_WRXSTITNR0_2018_CallipersCalliperGloss_Material1.obj	color=0.6941,1.0000,0.0118,1.0000	metallic=0.6263	roughness=0.3886	alpha=OPAQUE	transmission=0.0000	texture=-	paint=no
+file=parts/phong1.obj	color=0.0275,0.0275,0.0275,1.0000	metallic=0.6507	roughness=0.2910	alpha=OPAQUE	transmission=0.0000	texture=-	paint=no
+file=parts/TNRRims_89A18NaTireBlur_Material.obj	color=0.3882,0.3882,0.3882,1.0000	metallic=1.0000	roughness=0.3276	alpha=OPAQUE	transmission=0.0000	texture=TNRRims_89A18NaTireBlur_Material.png	paint=no
+file=parts/TNRRims_89A18NaTNR_Rim89A_Material.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.5592	roughness=0.2179	alpha=OPAQUE	transmission=0.0000	texture=TNRRims_89A18NaTNR_Rim89A_Material.png	paint=no
+file=parts/TNRRims_89A18NaBrakeDisc_ForgedDrilled_Material.obj	color=1.0000,1.0000,1.0000,1.0000	metallic=0.6080	roughness=0.3520	alpha=OPAQUE	transmission=0.0000	texture=TNRRims_89A18NaBrakeDisc_ForgedDrilled_Material.png	paint=no
