@@ -1,6 +1,7 @@
 mod bench;
 mod camera;
 mod film;
+mod garage;
 mod light;
 mod material;
 mod mesh_gen;
@@ -49,6 +50,11 @@ Usage:
       --tris makes tessellated-sphere scenes with those triangle counts.
       --obj adds OBJ models (e.g. the car meshes), auto-scaled to fit.
       --save writes the reference image of each scene as bench_<scene>.png.
+
+  renderer garage [--threads N] [--tile PX] [--size 1280x720]
+                  [--detail full|10000|50000] [--out garage.png]
+      Render the hero image: both cars in the garage. --detail picks the
+      model folder under models/<car>/ (default 10000, the decimated cars).
 
 Always build with --release, e.g.  cargo run --release -- bench";
 
@@ -187,6 +193,39 @@ fn run_earth(args: &Args) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn run_garage(args: &Args) -> Result<(), Box<dyn Error>> {
+    let threads = args.one("threads", all_cores())?;
+    let tile = args.one("tile", DEFAULT_TILE)?;
+    let detail = args.one("detail", "10000".to_string())?;
+    let out = args.one("out", "garage.png".to_string())?;
+    let (width, height) = match args.get("size") {
+        None => (1280, 720),
+        Some(s) => {
+            let (w, h) = s.split_once('x').ok_or("--size must look like 1280x720")?;
+            (w.parse()?, h.parse()?)
+        }
+    };
+
+    let (scene, info) = garage::make_garage_scene(&detail)?;
+    let camera = garage::garage_camera(width, height);
+    println!(
+        "Garage scene: {} car triangles + {} prop triangles, {} lights",
+        info.car_triangles,
+        info.prop_triangles,
+        scene.lights.len()
+    );
+
+    let mut film = Film::new(width, height);
+    println!("Rendering {width}x{height} on {threads} thread(s), {tile}px tiles...");
+    let start = Instant::now();
+    render_tiled(&camera, &scene, &mut film, threads, tile);
+    println!("Render time: {:.3} s", start.elapsed().as_secs_f64());
+
+    film.save(&out)?;
+    println!("Saved {out}");
+    Ok(())
+}
+
 fn run_bench(args: &Args) -> Result<(), Box<dyn Error>> {
     let (width, height) = match args.get("size") {
         None => (400, 300),
@@ -232,6 +271,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     match args.command.as_str() {
         "earth" => run_earth(&args),
         "bench" => run_bench(&args),
+        "garage" => run_garage(&args),
         "help" => {
             println!("{USAGE}");
             Ok(())
