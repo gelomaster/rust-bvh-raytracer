@@ -73,26 +73,52 @@ cargo run --release -- garage --detail full          # very slow without the BVH
 
 A two-car garage built from planes (floor, walls, ceiling, door) and box
 meshes (`mesh_gen::box_mesh`: workbench, pegboard, tool chest, shelving,
-tires, parking blocks, light fixtures), lit by two overhead lights and a
-front key light, all with hard shadows. The 2020 Subaru WRX STI is white and
+tires, parking blocks, light fixtures). The 2020 Subaru WRX STI is white and
 the 2000 Acura Integra sedan is silver (`CARS` in `garage.rs` sets position,
 angle and paint color).
 
-Each car is split into one OBJ per material group so each gets its own Phong
-material: `body` (paint), `metal` (rims, chrome, brake discs), `dark` (tires,
-grilles, trim), `glass` (opaque tinted windows) and `lamp` (head/tail lights).
+Each car keeps its original materials: one OBJ per glTF material in
+`models/<car>/<detail>/parts/`, listed in `materials.txt` with the base
+color, metallic, roughness, transparency and base-color texture from the
+model file (`garage::part_material` turns those into the ray tracer's
+materials). Only the body paint is recolored. Textures (badges, grilles,
+headlights, license plates, interior, rims, tires) are in
+`models/<car>/textures/` and are mapped with the OBJ `vt` coordinates;
+transparent texels in badges and grille mesh cut holes in the surface.
+
+The hero render (`garage::hero_settings`) turns on features the Earth scene
+and the benchmarks leave off (`scene::RenderSettings`, defaults = original renderer):
+
+- **Antialiasing:** 16 jittered rays per pixel (`--spp`, rounded down to a square).
+- **Soft shadows:** the lights are rectangles (`PointLight::area`): a long one
+  under each ceiling tube and a big key light by the door; each shadow ray goes
+  to a random point on the light.
+- **Glossy paint and metal:** Fresnel (Schlick) reflection rays on top of the
+  Phong shading. Clear-coat paint reflects about 5% straight on and much more at
+  grazing angles; metals tint their reflection with their color. The floor has
+  a blurry epoxy reflection.
+- **See-through glass:** thin glass passes light straight through (tinted) and
+  reflects the rest. Shadow rays pass through glass too.
+- **Ambient occlusion** darkens creases and the floor under the cars, and the
+  ceiling fixtures glow so the paint reflects them.
+- **Tone mapping:** a filmic curve plus sRGB gamma instead of a plain clamp.
+
+Random numbers are seeded per pixel, so the tiled multithreaded render still
+matches the single-threaded one exactly (tested in `render.rs`).
+`garage --fast` renders the old look (1 ray per pixel, hard shadows).
 
 | `--detail` | STI triangles | Integra triangles |
 |---|---|---|
-| `10000` (default) | 9,997 | 9,997 |
-| `50000` | 49,994 | 24,766 (full; no 50k version) |
-| `full` | 138,446 | 24,766 |
+| `10000` (default) | 11,359 | 10,235 |
+| `50000` | 50,060 | 24,766 (full; no 50k version) |
+| `full` | 194,510 | 24,766 |
 
-`models/<car>/<detail>/all.obj` is the whole car as one mesh, for
+`models/<car>/<detail>/all.obj` is the whole car as one untextured mesh, for
 `bench --obj` (for example `--obj models/sti/10000/all.obj,models/integra/full/all.obj`).
 
-Render times on a 4-core cloud machine with brute force (no BVH), 10k cars:
-384x216 in about 34 s, 1280x720 in about 6-7 minutes. A good before/after BVH comparison.
+With the BVH, `garage --detail full` at 1280x720 takes about 2 minutes on a
+4-core cloud machine at 16 rays per pixel (`--spp 4` is about 4x faster for
+previews, `--fast` about a second).
 
 Pick a camera with the viewer below, then pass it to `garage`:
 
@@ -141,22 +167,24 @@ without a display, build with `--no-default-features`.
 ```sh
 pip install trimesh fast-simplification numpy scipy
 python tools/convert_car.py sti/scene.gltf models/sti --length 4.595 \
-    --targets 10000,50000 --drop "Engine|Interior"
+    --targets 10000,50000 --drop "Engine"
 python tools/convert_car.py integra/scene.gltf models/integra --length 4.525 --targets 10000
 ```
 
-The script reads the Sketchfab glTF download, sorts meshes into the material
-groups by material name, scales the car to its real length in meters (STI
-4.595 m, Integra sedan 4.525 m), puts the tires on y = 0 with the length on z,
-welds vertices, decimates with quadric simplification for each `--targets`
-count, and writes `v`/`vn`/`f v//vn` OBJ files with smooth normals split at
-creases sharper than 35 degrees. Because the renderer has no transparency, the
-windows are opaque, so the STI's hidden engine bay and interior (87,932 triangles of
-the original 226,378) are dropped with `--drop`.
+The script reads the Sketchfab glTF download and writes one OBJ per original
+material (`v`/`vt`/`vn`, `f v/vt/vn`) plus `materials.txt` and the base-color
+textures. It scales the car to its real length in meters (STI 4.595 m,
+Integra sedan 4.525 m) and puts the tires on y = 0 with the length on z.
+`full` keeps the original triangles and normals; each `--targets` count is
+decimated per material with quadric simplification, taking UVs from the
+nearest original vertex. Materials matching `--paint` (default `paint`) are
+the body paint that the scene recolors. Only the STI's engine (hidden under
+the closed hood) is dropped; the interior stays because the windows are
+see-through now.
 
 ## Third-party assets
 
-Car models (converted, decimated and recolored for this project):
+Car models (converted and decimated for this project; only the body paint is recolored):
 
 - **Subaru WRX STI:** "2018 Subaru WRX STI"
   (https://sketchfab.com/3d-models/2018-subaru-wrx-sti-96a423cba0ff4a7f82aee9d885abb9af)

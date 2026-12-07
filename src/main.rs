@@ -55,9 +55,12 @@ Usage:
 
   renderer garage [--threads N] [--tile PX] [--size 1280x720]
                   [--detail full|10000|50000] [--out garage.png]
-                  [--eye X,Y,Z --target X,Y,Z --fov DEG]
+                  [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast]
       Render the hero image: both cars in the garage. --detail picks the
       model folder under models/<car>/ (default 10000, the decimated cars).
+      --spp sets rays per pixel for antialiasing and soft shadows (rounded
+      down to a square: 1, 4, 9, 16, 25...). --fast renders the quick
+      preview look (1 ray per pixel, hard shadows, no reflections).
       --eye/--target/--fov set the camera (the explore viewer prints these).
 
   renderer explore [--size 960x540] [--detail 10000] [--threads N]
@@ -248,16 +251,26 @@ fn run_garage(args: &Args) -> Result<(), Box<dyn Error>> {
     let out = args.one("out", "garage.png".to_string())?;
     let (width, height) = parse_size(args, (1280, 720))?;
 
-    let (scene, info) = garage::make_garage_scene(&detail)?;
+    let (mut scene, info) = garage::make_garage_scene(&detail)?;
+    scene.settings.samples_per_pixel = args.one("spp", scene.settings.samples_per_pixel)?;
+    if args.has("fast") {
+        // The old look: one ray per pixel, hard point lights, no reflections.
+        scene.settings = scene::RenderSettings::default();
+        for light in &mut scene.lights {
+            light.edge_u = Vec3::ZERO;
+            light.edge_v = Vec3::ZERO;
+        }
+    }
     let eye = parse_vec3(args.get("eye"), garage::DEFAULT_EYE, "eye")?;
     let target = parse_vec3(args.get("target"), garage::DEFAULT_TARGET, "target")?;
     let fov = args.one("fov", garage::DEFAULT_FOV)?;
     let camera = garage::garage_camera(width, height, eye, target, fov);
     println!(
-        "Garage scene: {} car triangles + {} prop triangles, {} lights",
+        "Garage scene: {} car triangles + {} prop triangles, {} lights, {} rays/pixel",
         info.car_triangles,
         info.prop_triangles,
-        scene.lights.len()
+        scene.lights.len(),
+        scene.settings.samples_per_pixel
     );
 
     let mut film = Film::new(width, height);

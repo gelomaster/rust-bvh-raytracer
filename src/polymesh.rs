@@ -1,4 +1,4 @@
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 use crate::bvh::Bvh;
 use crate::material::Material;
@@ -9,7 +9,9 @@ use crate::triangle::{Triangle, TriangleHit};
 pub struct PolyMesh {
     vertices: Vec<Vec3>,
     normals: Vec<Vec3>,
+    uvs: Vec<Vec2>,
     triangles: Vec<Triangle>,
+    texture_id: Option<usize>,
     bvh: Option<Bvh>,
 
     transform: Mat4,
@@ -30,7 +32,9 @@ impl PolyMesh {
         Self {
             vertices,
             normals,
+            uvs: Vec::new(),
             triangles,
+            texture_id: None,
             bvh,
             transform,
             inverse_transform: transform.inverse(),
@@ -48,6 +52,18 @@ impl PolyMesh {
 
     pub fn triangles(&self) -> &[Triangle] {
         &self.triangles
+    }
+
+    /// Adds texture coordinates (indexed by `Triangle::uv_indices`).
+    pub fn with_uvs(mut self, uvs: Vec<Vec2>) -> Self {
+        self.uvs = uvs;
+        self
+    }
+
+    /// Image (in `Scene::textures`) that gives this mesh its color.
+    pub fn with_texture(mut self, texture_id: usize) -> Self {
+        self.texture_id = Some(texture_id);
+        self
     }
 
     pub fn without_bvh(mut self) -> Self {
@@ -115,12 +131,23 @@ impl Shape for PolyMesh {
             .transform_vector3(local_normal)
             .normalize();
 
-        Some(HitRecord::new(
+        // Interpolate the texture coordinates the same way.
+        let uv = match triangle.uv_indices {
+            Some([a, b, c]) if !self.uvs.is_empty() => {
+                weight0 * self.uvs[a] + weight1 * self.uvs[b] + weight2 * self.uvs[c]
+            }
+            _ => Vec2::ZERO,
+        };
+
+        Some(HitRecord::new_textured(
             ray,
             hit.t,
             world_point,
             world_normal,
             self.material,
+            uv.x,
+            uv.y,
+            self.texture_id,
         ))
     }
 

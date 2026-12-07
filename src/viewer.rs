@@ -28,7 +28,7 @@ use rayon::prelude::*;
 
 use crate::camera::Camera;
 use crate::garage;
-use crate::render::{make_tiles, shade_pixel_with, vec3_to_rgb};
+use crate::render::{display_color, make_tiles, shade_pixel_with};
 use crate::scene::Scene;
 
 pub struct ViewerConfig {
@@ -153,7 +153,7 @@ fn render_pass(shared: &Shared, pool: &rayon::ThreadPool, cam: &FlyCamera, pass:
                         Some(hit) => shade_pixel_with(&hit, pass.scene, eye, pass.shadows),
                         None => pass.scene.background,
                     };
-                    let rgb = vec3_to_rgb(color).0;
+                    let rgb = display_color(pass.scene, color).0;
                     colors.push(((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | rgb[2] as u32);
                 }
             }
