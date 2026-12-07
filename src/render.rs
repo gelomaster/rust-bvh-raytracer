@@ -440,6 +440,77 @@ pub fn render_tiled(camera: &Camera, scene: &Scene, film: &mut Film, threads: us
     }
 }
 
+/// Color left in pixels that a time-limited render did not reach.
+pub const UNFINISHED: Rgb<u8> = Rgb([24, 24, 28]);
+
+/// Like `render_tiled`, but stops when `limit` runs out and returns the
+/// fraction of pixels finished. Threads take tiles in reading order (top
+/// left first) from a shared counter, so the finished part grows from the
+/// top of the image like a progress bar. Pixels not reached are `UNFINISHED`.
+/// Used for the equal-time comparison of brute force and the BVH.
+pub fn render_tiled_until(
+    camera: &Camera,
+    scene: &Scene,
+    film: &mut Film,
+    threads: usize,
+    tile_size: u32,
+    limit: std::time::Duration,
+) -> f64 {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Instant;
+
+    let width = film.width();
+    let height = film.height();
+    let tiles = make_tiles(width, height, tile_size);
+    let next = AtomicUsize::new(0);
+    let deadline = Instant::now() + limit;
+    let threads = threads.max(1);
+
+    let rendered: Vec<Vec<(Tile, Vec<Rgb<u8>>)>> = std::thread::scope(|s| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        if Instant::now() >= deadline {
+                            break;
+                        }
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(tile) = tiles.get(index) else { break };
+                        let mut pixels = Vec::with_capacity((tile.width * tile.height) as usize);
+                        'tile: for y in tile.y0..tile.y0 + tile.height {
+                            for x in tile.x0..tile.x0 + tile.width {
+                                if Instant::now() >= deadline {
+                                    break 'tile;
+                                }
+                                pixels.push(trace_pixel(camera, scene, x, y, width, height));
+                            }
+                        }
+                        done.push((*tile, pixels));
+                    }
+                    done
+                })
+            })
+            .collect();
+        workers.into_iter().map(|w| w.join().expect("render thread panicked")).collect()
+    });
+
+    for y in 0..height {
+        for x in 0..width {
+            film.set_pixel(x, y, UNFINISHED);
+        }
+    }
+    let mut finished = 0usize;
+    for (tile, pixels) in rendered.into_iter().flatten() {
+        finished += pixels.len();
+        for (i, color) in pixels.into_iter().enumerate() {
+            let i = i as u32;
+            film.set_pixel(tile.x0 + i % tile.width, tile.y0 + i / tile.width, color);
+        }
+    }
+    finished as f64 / (width as f64 * height as f64)
+}
+
 pub fn vec3_to_rgb(color: Vec3) -> Rgb<u8> {
     let r = color.x.clamp(0.0, 1.0);
     let g = color.y.clamp(0.0, 1.0);

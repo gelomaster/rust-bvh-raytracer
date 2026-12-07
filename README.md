@@ -5,7 +5,7 @@ multithreading for our Rust ray tracer, measured on scenes from 1k to 1M
 triangles, with a hero image of a 2020 Subaru WRX STI and a 2000 Acura
 Integra in a garage.
 
-**Video:** _link to be added_ · **Poster:** [`poster/poster.pdf`](poster/poster.pdf)
+**Video:** _link to be added_ · **Poster:** [`poster/poster.pdf`](poster/poster.pdf) (source: [`poster/poster.pptx`](poster/poster.pptx))
 
 ![Hero image](images/hero.png)
 
@@ -110,6 +110,16 @@ about 1.4x slower, so brute force would be roughly 1,000x slower, about
 
 All images are full resolution in `images/`, rendered by the commands in
 `images/README.md`.
+
+| | |
+|---|---|
+| ![Equal time, brute force](images/equal_time_brute_force.png) | ![Equal time, BVH](images/equal_time_bvh.png) |
+| **Same camera, same 127 s, brute force:** the full-detail hero scene (1280x720, 16 rays per pixel, 219,276 triangles) got 0.21% of its pixels done (the top-left strip) | **Same camera, same 127 s, BVH:** the whole image, finished in 126.7 s (`garage --time-limit 126.7 --no-bvh` vs `garage`) |
+
+![BVH boxes](images/bvh_boxes.png)
+
+**The BVH over the STI** at depth 1 (2 boxes) and depth 7 (128 boxes), drawn
+by `tools/draw_bvh.py`. A ray that misses a box skips every triangle inside it.
 
 | | |
 |---|---|

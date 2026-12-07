@@ -59,13 +59,14 @@ Usage:
 
   renderer garage [--threads N] [--tile PX] [--size 1280x720]
                   [--detail full|10000|50000] [--out garage.png]
-                  [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast] [--no-bvh]
+                  [--eye X,Y,Z --target X,Y,Z --fov DEG] [--spp 16] [--fast] [--no-bvh] [--time-limit SECS]
       Render the hero image: both cars in the garage. --detail picks the
       model folder under models/<car>/ (default full, the original cars;
       10000 and 50000 are simplified copies).
       --spp sets rays per pixel for antialiasing and soft shadows (rounded
       down to a square: 1, 4, 9, 16, 25...). --fast renders the quick
       preview look (1 ray per pixel, hard shadows, no reflections).
+      --time-limit stops after SECS and leaves unfinished pixels dark (equal-time comparison).
       --no-bvh tests every triangle (brute force), for before/after timing;
       use it with --fast --detail 10000 or it takes hours.
       --eye/--target/--fov set the camera (the explore viewer prints these).
@@ -284,8 +285,23 @@ fn run_garage(args: &Args) -> Result<(), Box<dyn Error>> {
     let mut film = Film::new(width, height);
     println!("Rendering {width}x{height} on {threads} thread(s), {tile}px tiles...");
     let start = Instant::now();
-    render_tiled(&camera, &scene, &mut film, threads, tile);
-    println!("Render time: {:.3} s", start.elapsed().as_secs_f64());
+    match args.get("time-limit") {
+        Some(limit) => {
+            let limit: f64 = limit.parse().map_err(|_| "--time-limit must be a number of seconds")?;
+            let done = render::render_tiled_until(
+                &camera, &scene, &mut film, threads, tile, std::time::Duration::from_secs_f64(limit),
+            );
+            println!(
+                "Time limit {limit} s: finished {:.2}% of the pixels in {:.3} s",
+                done * 100.0,
+                start.elapsed().as_secs_f64()
+            );
+        }
+        None => {
+            render_tiled(&camera, &scene, &mut film, threads, tile);
+            println!("Render time: {:.3} s", start.elapsed().as_secs_f64());
+        }
+    }
 
     film.save(&out)?;
     println!("Saved {out}");
