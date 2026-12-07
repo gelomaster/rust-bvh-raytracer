@@ -91,9 +91,9 @@ def bvh_vs_brute(rows, out, hardware):
                 xytext=(10, 0), textcoords="offset points", ha="left", va="center", color=TEXT, fontsize=11,
             )
     ax.legend(frameon=False, fontsize=11, labelcolor=TEXT, loc="lower right")
-    fig.text(0.01, 0.01, conditions(rows, hardware) + ". Brute force is only timed on the smaller scenes.",
+    fig.text(0.01, 0.01, conditions(rows, hardware) + ".\nBrute force is only timed on the smaller scenes.",
              color=MUTED, fontsize=7.5)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(out)
     plt.close(fig)
 

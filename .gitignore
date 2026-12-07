@@ -3,3 +3,4 @@ target/
 *.png
 !models/*/textures/*.png
 !images/*.png
+__pycache__/

@@ -5,11 +5,11 @@ multithreading for our Rust ray tracer, measured on scenes from 1k to 1M
 triangles, with a hero image of a 2020 Subaru WRX STI and a 2000 Acura
 Integra in a garage.
 
-**Video:** _link to be added_ · **Poster:** [`poster/poster.pdf`](poster/poster.pdf)
+**Video:** _link to be added_ · **Poster:** [`poster/poster.pdf`](poster/poster.pdf) (source: [`poster/poster.pptx`](poster/poster.pptx))
 
 ![Hero image](images/hero.png)
 
-_Hero image: 1920x1080, 64 rays per pixel, 219,276 car triangles, 19.8 min on a 4-core cloud VM._
+_Hero image: 1920x1080, 64 rays per pixel, 219,276 car triangles, 19.1 min on a 4-core cloud VM._
 
 ## Who built what
 
@@ -63,29 +63,34 @@ machine without a display, build with `--no-default-features`.
 
 Measured with `renderer bench` (command in [Benchmarking](#benchmarking-srcbenchrs-angelo)).
 Conditions: 800x600, 1 ray per pixel, 2 point lights with shadow rays, a
-ground plane, 32 px tiles, median of 3 runs, on a cloud VM with a 4-core
-Intel Xeon at 2.1 GHz (so 8 threads oversubscribe the cores). Raw data:
-[`results/bench_results_cloud_4core.csv`](results/bench_results_cloud_4core.csv),
-log: [`results/bench_log_cloud_4core.txt`](results/bench_log_cloud_4core.txt).
+ground plane, 32 px tiles, median of 5 runs, on an Apple M1 Pro laptop (8 cores:
+6 performance + 2 efficiency) running macOS, plugged in, with other apps closed.
+Raw data: [`results/bench_results_mac.csv`](results/bench_results_mac.csv),
+log: [`results/bench_log_mac.txt`](results/bench_log_mac.txt).
 
-| Scene | Triangles | BVH build | Brute force, 1 thread | BVH, 1 thread | BVH speedup | BVH, 4 threads | Thread speedup (4) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Sphere | 960 | 0.0001 s | 9.37 s | 0.272 s | 34x | 0.084 s | 3.2x |
-| Sphere | 10,200 | 0.002 s | 83.95 s | 0.427 s | 197x | 0.114 s | 3.8x |
-| Sphere | 100,488 | 0.023 s | skipped | 0.587 s | | 0.191 s | 3.1x |
-| Sphere | 1,002,000 | 0.347 s | skipped | 0.812 s | | 0.222 s | 3.7x |
-| Integra (full) | 24,766 | 0.039 s | skipped | 0.258 s | | 0.070 s | 3.7x |
-| STI (full) | 194,510 | 0.048 s | skipped | 0.411 s | | 0.124 s | 3.3x |
+| Scene | Triangles | BVH build | Brute force, 1 thread | BVH, 1 thread | BVH speedup | BVH, 4 threads | BVH, 8 threads | Thread speedup (8) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sphere | 960 | 0.0002 s | 5.22 s | 0.207 s | 25x | 0.055 s | 0.036 s | 5.8x |
+| Sphere | 10,200 | 0.002 s | 51.61 s | 0.320 s | 161x | 0.087 s | 0.061 s | 5.2x |
+| Sphere | 100,488 | 0.022 s | skipped | 0.439 s | | 0.115 s | 0.070 s | 6.3x |
+| Sphere | 1,002,000 | 0.243 s | skipped | 0.596 s | | 0.159 s | 0.112 s | 5.3x |
+| Integra (full) | 24,766 | 0.004 s | skipped | 0.169 s | | 0.048 s | 0.038 s | 4.4x |
+| STI (full) | 194,510 | 0.044 s | skipped | 0.278 s | | 0.076 s | 0.053 s | 5.2x |
 
 - **BVH vs brute force:** every scene gives 0 differing pixels. Brute force
-  grows linearly with the triangle count (10x the triangles, 9x the time),
-  while the BVH time barely moves from 1k to 1M triangles (0.27 s to 0.81 s),
+  grows linearly with the triangle count (10x the triangles, 10x the time),
+  while the BVH time barely moves from 1k to 1M triangles (0.21 s to 0.60 s),
   because each ray only visits about log2(n) boxes.
-- **Threads:** 2 threads give 1.6-2.0x and 4 threads 3.1-3.8x. 8 threads give
-  no more on this 4-core machine, which is expected; rerun on an 8-core
-  machine for the 8-thread point.
+- **Threads:** 2 threads give 1.8-2.0x and 4 threads 3.5-3.8x, close to ideal.
+  8 threads give 4.4-6.3x rather than 8x because 2 of the M1 Pro's 8 cores are
+  slower efficiency cores and the threads share memory bandwidth. Every
+  thread count produces the same image as the single-threaded reference.
 - Brute force above 20,000 triangles is not timed (1M triangles would take
   hours); those scenes are still checked BVH == brute force at 64x48.
+- We also ran the same benchmark on a 4-core Intel Xeon cloud VM
+  ([`results/bench_results_cloud_4core.csv`](results/bench_results_cloud_4core.csv)):
+  BVH speedup 197x at 10,200 triangles and 3.1-3.8x on 4 threads, with no
+  gain at 8 threads since that machine only has 4 cores.
 
 ![BVH vs brute force](images/bench_bvh_vs_brute.png)
 ![Thread speedup](images/bench_thread_speedup.png)
@@ -94,10 +99,27 @@ On the hero scene, the BVH takes the garage with 10k-triangle cars
 (`garage --fast --detail 10000`, 1280x720, 1 ray per pixel, 4 threads) from
 423.6 s with brute force to 2.57 s with the BVH (165x), with identical pixels.
 
+For the full hero image (1920x1080, 64 rays per pixel, 219,276 triangles) the
+BVH render took 19.1 min. We did not run it brute force: brute-force time grows
+in step with the triangle count (10x the triangles took 10x the time above),
+the full cars have 9.3x the triangles of the 10k cars while the BVH only gets
+about 1.4x slower, so brute force would be roughly 1,000x slower, about
+**2 weeks** on the same machine (an estimate, not a measurement).
+
 ## Images
 
 All images are full resolution in `images/`, rendered by the commands in
 `images/README.md`.
+
+| | |
+|---|---|
+| ![Heatmap, brute force](images/heatmap_brute_force.png) | ![Heatmap, BVH](images/heatmap_bvh.png) |
+| **Brute force:** every camera ray tests all 219,690 triangles (`renderer heatmap --no-bvh`) | **BVH:** 23 tests per ray on average, at most 393 (`renderer heatmap`). Log color scale from 1 (black) to 1,000,000 (yellow) tests; the rendered image is identical |
+
+![BVH boxes](images/bvh_boxes.png)
+
+**The BVH over the STI** at depth 1 (2 boxes) and depth 7 (128 boxes), drawn
+by `tools/draw_bvh.py`. A ray that misses a box skips every triangle inside it.
 
 | | |
 |---|---|
@@ -133,7 +155,7 @@ All images are full resolution in `images/`, rendered by the commands in
 cargo run --release -- bench \
     --threads 1,2,4,8 --tris 1000,10000,100000,1000000 \
     --obj models/integra/full/all.obj,models/sti/full/all.obj \
-    --size 800x600 --runs 3 --csv results/bench_results.csv
+    --size 800x600 --runs 5 --csv results/bench_results.csv
 pip install matplotlib
 python tools/plot_bench.py results/bench_results.csv images --hardware "<your CPU, cores>"
 ```
@@ -177,7 +199,7 @@ force image check at 64x48. Results go to the CSV (`--csv`), `--save` writes
 
 ```sh
 cargo run --release -- garage                         # 1280x720, full-detail cars
-cargo run --release -- garage --size 1920x1080 --spp 64 --out images/hero.png
+cargo run --release -- garage --size 1920x1080 --spp 64 --eye 3.4,1.5,4.4 --target -0.4,0.5,-0.4 --fov 42 --out images/hero.png
 cargo run --release -- garage --fast --detail 10000 --no-bvh   # brute force (slow)
 ```
 

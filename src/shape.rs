@@ -72,4 +72,10 @@ impl HitRecord {
 pub trait Shape: Send + Sync {
     fn hit(&self, ray: &Ray) -> Option<HitRecord>;
     fn transform(&self) -> Mat4;
+
+    /// How many ray-triangle tests `hit` does for this ray (for the cost
+    /// heatmap). Shapes that are not meshes count as one test.
+    fn triangle_tests(&self, _ray: &Ray) -> u64 {
+        1
+    }
 }
