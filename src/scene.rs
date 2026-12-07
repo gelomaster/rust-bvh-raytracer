@@ -31,6 +31,8 @@ pub struct RenderSettings {
     pub tone_map: bool,
     /// Brightness multiplier applied before tone mapping.
     pub exposure: f32,
+    /// Trace shadow rays (the viewer turns them off while moving).
+    pub shadows: bool,
 }
 
 impl Default for RenderSettings {
@@ -44,6 +46,7 @@ impl Default for RenderSettings {
             ambient: 0.08,
             tone_map: false,
             exposure: 1.0,
+            shadows: true,
         }
     }
 }

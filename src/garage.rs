@@ -313,6 +313,7 @@ pub fn hero_settings() -> RenderSettings {
         ambient: 0.10,
         tone_map: true,
         exposure: 0.8,
+        shadows: true,
     }
 }
 

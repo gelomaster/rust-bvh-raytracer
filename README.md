@@ -147,12 +147,13 @@ cargo run --release -- explore --size 1280x720 --detail 50000
 
 While the camera moves, frames are traced at low resolution without
 shadows and drawn with big pixels; the pixel size adapts so each frame takes
-about 60 ms. When the camera stops for 0.15 s, a background thread sharpens
-the image: first half resolution with shadows, then full resolution (the
-same shading as `garage`). Moving again cancels the sharpening at the next
-16 px tile. The window title shows which pass is running and its progress.
-On a 4-core machine with the 10k cars, the half-res pass takes about 6 s and
-full res about 20 s at 960x540.
+about 60 ms. Moving frames already use the hero materials, see-through glass
+and one bounce of reflections. When the camera stops for 0.15 s, a background
+thread sharpens the image: first a half-resolution preview with soft shadows
+and reflections, then full resolution, adding one jittered ray per pixel per
+pass and showing the running average. After 16 passes it has the same quality
+as `garage`. Moving again cancels the sharpening at the next 16 px tile. The
+window title shows which pass is running and how many rays per pixel are done.
 
 To be usable without the BVH, the viewer wraps each mesh in a single
 bounding-box test (`garage::BoundedMesh`), so rays that miss a car or prop skip
