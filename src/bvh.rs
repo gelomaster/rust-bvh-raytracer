@@ -60,16 +60,17 @@ impl Bvh {
         triangles: &[Triangle],
     ) -> Option<(usize, TriangleHit)> {
         let mut best = None;
-        self.root.trace(ray, vertices, triangles, &mut best, &mut 0);
+        self.root.trace(ray, vertices, triangles, &mut best, &mut [0, 0]);
         best
     }
 
-    /// Same traversal as `hit`, but returns how many triangles were tested.
-    pub fn triangle_tests(&self, ray: &Ray, vertices: &[Vec3], triangles: &[Triangle]) -> u64 {
+    /// Same traversal as `hit`, but returns how many boxes and triangles
+    /// were tested.
+    pub fn ray_cost(&self, ray: &Ray, vertices: &[Vec3], triangles: &[Triangle]) -> (u64, u64) {
         let mut best = None;
-        let mut tests = 0;
+        let mut tests = [0, 0];
         self.root.trace(ray, vertices, triangles, &mut best, &mut tests);
-        tests
+        (tests[0], tests[1])
     }
 }
 
@@ -124,8 +125,9 @@ impl Node {
         vertices: &[Vec3],
         triangles: &[Triangle],
         best: &mut Option<(usize, TriangleHit)>,
-        tests: &mut u64,
+        tests: &mut [u64; 2],
     ) {
+        tests[0] += 1;
         let t_max = best.as_ref().map_or(f32::INFINITY, |(_, hit)| hit.t);
         if self.bounds.hit(ray, 0.0, t_max).is_none() {
             return;
@@ -133,7 +135,7 @@ impl Node {
 
         match &self.kind {
             NodeKind::Leaf(indices) => {
-                *tests += indices.len() as u64;
+                tests[1] += indices.len() as u64;
                 for &index in indices {
                     let Some(hit) = triangles[index].hit(ray, vertices) else {
                         continue;

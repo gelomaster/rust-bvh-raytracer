@@ -12,10 +12,12 @@ repository root with `cargo build --release` first.
 | `realism_after.png` | `renderer garage --out images/realism_after.png` |
 | `bug_fixed.png` | `renderer garage --detail 10000 --spp 16 --eye -0.9,1.0,4.2 --target -1.6,0.5,0 --fov 38 --out images/bug_fixed.png` |
 | `bug_torn_sti.png` | Same camera, with the STI converted the old way: `python tools/convert_car.py sti/scene.gltf <dir>/models/sti --length 4.595 --targets 10000 --drop Engine --hidden ""`, then the command above run from `<dir>` |
-| `heatmap_bvh.png` | `renderer heatmap --out images/heatmap_bvh.png` |
-| `heatmap_brute_force.png` | `renderer heatmap --no-bvh --out images/heatmap_brute_force.png` |
-| `heatmap_*_labeled.png`, `heatmap_scale.png` | The heatmaps with their numbers written on, and the color scale, for the poster |
+| `closeup_sti_front.png` | `renderer garage --spp 32 --eye -1.15,0.8,4.2 --target -1.3,0.5,2.2 --fov 30 --out images/closeup_sti_front.png` |
+| `closeup_sti_wheel.png` | `renderer garage --spp 32 --eye -2.75,0.45,3.1 --target -2.3,0.35,1.3 --fov 30 --out images/closeup_sti_wheel.png` |
+| `closeup_integra_front.png` | `renderer garage --spp 32 --eye 2.3,0.7,3.3 --target 1.7,0.55,1.9 --fov 30 --out images/closeup_integra_front.png` |
+| `bench_ray_cost.png` | `renderer bench --threads 1 --runs 1 --tris 1000,10000,100000,1000000 --brute-max 0 --csv results/ray_cost.csv`, then `python3 tools/plot_bench.py results/ray_cost.csv images --charts cost` |
+| `bench_tile_size.png` | `renderer bench --threads 1,4 --runs 7 --tile T --tris 100000 --obj models/sti/full/all.obj --brute-max 0` for T = 4 ... 256, merged into `results/tile_sweep_cloud_4core.csv`, then `python3 tools/plot_tiles.py results/tile_sweep_cloud_4core.csv images/bench_tile_size.png` |
 | `bvh_boxes.png` | `python3 tools/draw_bvh.py images/realism_after.png images/bvh_boxes.png` |
-| `bench_*.png` | `python3 tools/plot_bench.py results/bench_results_mac.csv images --hardware "Apple M1 Pro (8 cores), macOS"` |
+| `bench_*.png` | `python3 tools/plot_bench.py results/bench_results_mac.csv images --charts time,threads --hardware "Apple M1 Pro (8 cores), macOS"` |
 
 `renderer` is `target/release/renderer` (or `cargo run --release --`).

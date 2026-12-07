@@ -55,6 +55,10 @@ pub struct BenchRow {
     pub brute: Option<Duration>,
     pub bvh_vs_brute_diff: usize,
     pub check_size: (u32, u32),
+    /// Average ray-triangle tests per camera ray with the BVH (brute force
+    /// tests every triangle). A count, so it does not depend on the machine.
+    pub bvh_tests_per_ray: f64,
+    pub bvh_boxes_per_ray: f64,
 }
 
 fn mesh_material() -> Material {
@@ -194,7 +198,26 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
         let brute_scene = bench_scene(brute_mesh);
         let scene = bench_scene(mesh);
 
-        println!("\n== {name}: {triangles} triangles, BVH build {:.3} s ==", bvh_build.as_secs_f64());
+        // Count how many triangles each camera ray tests with the BVH.
+        let (mut boxes, mut tests) = (0u64, 0u64);
+        for y in 0..config.height {
+            for x in 0..config.width {
+                let s = (x as f32 + 0.5) / config.width as f32;
+                let t = 1.0 - (y as f32 + 0.5) / config.height as f32;
+                let ray = camera.ray(s, t);
+                let (b, t) = scene.shapes[0].ray_cost(&ray);
+                boxes += b;
+                tests += t;
+            }
+        }
+        let rays = (config.width * config.height) as f64;
+        let bvh_tests_per_ray = tests as f64 / rays;
+        let bvh_boxes_per_ray = boxes as f64 / rays;
+
+        println!(
+            "\n== {name}: {triangles} triangles, BVH build {:.3} s, per camera ray with the BVH: {bvh_boxes_per_ray:.1} box tests, {bvh_tests_per_ray:.1} triangle tests ==",
+            bvh_build.as_secs_f64()
+        );
 
         // Too big to time brute force: check BVH == brute force on a small image instead.
         let small_check_diff = if time_brute {
@@ -294,6 +317,8 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
                 brute: brute_med,
                 bvh_vs_brute_diff: bvh_diff_pixels,
                 check_size: if time_brute { (config.width, config.height) } else { CHECK_SIZE },
+                bvh_tests_per_ray,
+                bvh_boxes_per_ray,
             });
         }
     }
@@ -302,12 +327,12 @@ pub fn run(config: &BenchConfig) -> Result<Vec<BenchRow>, Box<dyn Error>> {
     writeln!(
         csv,
         "scene,triangles,threads,width,height,tile_size,median_seconds,speedup,matches_reference,\
-bvh_build_seconds,brute_force_seconds,bvh_vs_brute_diff_pixels,bvh_check_size"
+bvh_build_seconds,brute_force_seconds,bvh_vs_brute_diff_pixels,bvh_check_size,bvh_tests_per_ray,bvh_boxes_per_ray"
     )?;
     for r in &rows {
         writeln!(
             csv,
-            "{},{},{},{},{},{},{:.6},{:.3},{},{:.6},{},{},{}x{}",
+            "{},{},{},{},{},{},{:.6},{:.3},{},{:.6},{},{},{}x{},{:.2},{:.2}",
             r.scene,
             r.triangles,
             r.threads,
@@ -322,6 +347,8 @@ bvh_build_seconds,brute_force_seconds,bvh_vs_brute_diff_pixels,bvh_check_size"
             r.bvh_vs_brute_diff,
             r.check_size.0,
             r.check_size.1,
+            r.bvh_tests_per_ray,
+            r.bvh_boxes_per_ray,
         )?;
     }
     println!("\nWrote {}", config.csv_path);

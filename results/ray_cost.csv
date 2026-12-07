@@ -1,0 +1,7 @@
+scene,triangles,threads,width,height,tile_size,median_seconds,speedup,matches_reference,bvh_build_seconds,brute_force_seconds,bvh_vs_brute_diff_pixels,bvh_check_size,bvh_tests_per_ray,bvh_boxes_per_ray
+sphere_1000,960,1,800,600,32,0.298599,1.000,true,0.000112,,0,64x48,4.52,13.11
+sphere_10000,10200,1,800,600,32,0.365364,1.000,true,0.002399,,0,64x48,3.87,22.15
+sphere_100000,100488,1,800,600,32,0.618155,1.000,true,0.021338,,0,64x48,4.43,26.56
+sphere_1000000,1002000,1,800,600,32,0.852004,1.000,true,0.309016,,0,64x48,5.55,31.33
+integra_full,24766,1,800,600,32,0.235818,1.000,true,0.030124,,0,64x48,2.39,11.37
+sti_full,194510,1,800,600,32,0.422940,1.000,true,0.043415,,0,64x48,3.79,19.75

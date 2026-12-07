@@ -72,28 +72,54 @@ log: [`results/bench_log_mac.txt`](results/bench_log_mac.txt).
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Sphere | 960 | 0.0002 s | 5.22 s | 0.207 s | 25x | 0.055 s | 0.036 s | 5.8x |
 | Sphere | 10,200 | 0.002 s | 51.61 s | 0.320 s | 161x | 0.087 s | 0.061 s | 5.2x |
-| Sphere | 100,488 | 0.022 s | skipped | 0.439 s | | 0.115 s | 0.070 s | 6.3x |
-| Sphere | 1,002,000 | 0.243 s | skipped | 0.596 s | | 0.159 s | 0.112 s | 5.3x |
-| Integra (full) | 24,766 | 0.004 s | skipped | 0.169 s | | 0.048 s | 0.038 s | 4.4x |
-| STI (full) | 194,510 | 0.044 s | skipped | 0.278 s | | 0.076 s | 0.053 s | 5.2x |
+| Sphere | 100,488 | 0.022 s | ~508 s (est.) | 0.439 s | ~1,160x (est.) | 0.115 s | 0.070 s | 6.3x |
+| Sphere | 1,002,000 | 0.243 s | ~85 min (est.) | 0.596 s | ~8,500x (est.) | 0.159 s | 0.112 s | 5.3x |
+| Integra (full) | 24,766 | 0.004 s | ~125 s (est.) | 0.169 s | ~740x (est.) | 0.048 s | 0.038 s | 4.4x |
+| STI (full) | 194,510 | 0.044 s | ~16 min (est.) | 0.278 s | ~3,500x (est.) | 0.076 s | 0.053 s | 5.2x |
+
+Rows marked est. were not timed brute force on 1 thread: they scale the
+measured 10,200-triangle time linearly (51.61 s / 10,200 triangles = 5.06 ms
+per triangle at 800x600), since brute force tests every triangle for every
+ray. The two measured rows confirm the linear growth (10.6x the triangles,
+9.9x the time).
 
 - **BVH vs brute force:** every scene gives 0 differing pixels. Brute force
   grows linearly with the triangle count (10x the triangles, 10x the time),
   while the BVH time barely moves from 1k to 1M triangles (0.21 s to 0.60 s),
   because each ray only visits about log2(n) boxes.
+- **Why: work per ray.** The renderer counts the box and triangle tests each
+  camera ray makes (`Shape::ray_cost`, printed by `bench`). From 960 to
+  1,002,000 triangles, a BVH ray goes from 13 to 31 box tests (one more level
+  per doubling, about log2(n)) and stays at 4-6 triangle tests, while brute
+  force tests all n triangles. These are counts, so they are the same on any
+  machine ([`results/ray_cost.csv`](results/ray_cost.csv)).
+- **Building the tree is cheap:** 0.24 s for 1M triangles, less than one
+  render of the same mesh (0.60 s), so the BVH pays for itself on the first
+  frame. The cars take 0.004 s and 0.044 s.
 - **Threads:** 2 threads give 1.8-2.0x and 4 threads 3.5-3.8x, close to ideal.
   8 threads give 4.4-6.3x rather than 8x because 2 of the M1 Pro's 8 cores are
   slower efficiency cores and the threads share memory bandwidth. Every
   thread count produces the same image as the single-threaded reference.
-- Brute force above 20,000 triangles is not timed (1M triangles would take
-  hours); those scenes are still checked BVH == brute force at 64x48.
+- Brute force above 20,000 triangles is estimated rather than timed (see
+  above); those scenes are still checked BVH == brute force at 64x48.
 - We also ran the same benchmark on a 4-core Intel Xeon cloud VM
   ([`results/bench_results_cloud_4core.csv`](results/bench_results_cloud_4core.csv)):
   BVH speedup 197x at 10,200 triangles and 3.1-3.8x on 4 threads, with no
   gain at 8 threads since that machine only has 4 cores.
 
 ![BVH vs brute force](images/bench_bvh_vs_brute.png)
+![Work per ray](images/bench_ray_cost.png)
 ![Thread speedup](images/bench_thread_speedup.png)
+
+**Tile size.** We swept the tile size from 4 to 256 px on 4 threads
+([`results/tile_sweep_cloud_4core.csv`](results/tile_sweep_cloud_4core.csv),
+cloud VM, 800x600). Up to 32 px the speedup stays near 4x (the differences are
+run-to-run noise). Past that it falls off: at 256 px an 800x600 image has only
+12 tiles, so when a thread finishes its last tile the others are still busy
+with theirs and cores sit idle (1.2x on the STI). 32 px is the largest size
+that keeps every core busy, which is why it is our default.
+
+![Tile size](images/bench_tile_size.png)
 
 On the hero scene, the BVH takes the garage with 10k-triangle cars
 (`garage --fast --detail 10000`, 1280x720, 1 ray per pixel, 4 threads) from
@@ -113,13 +139,23 @@ All images are full resolution in `images/`, rendered by the commands in
 
 | | |
 |---|---|
-| ![Heatmap, brute force](images/heatmap_brute_force.png) | ![Heatmap, BVH](images/heatmap_bvh.png) |
-| **Brute force:** every camera ray tests all 219,690 triangles (`renderer heatmap --no-bvh`) | **BVH:** 23 tests per ray on average, at most 393 (`renderer heatmap`). Log color scale from 1 (black) to 1,000,000 (yellow) tests; the rendered image is identical |
+| ![Start of project](images/before_brute_force.png) | ![End of project](images/realism_after.png) |
+| **Start of project:** brute force, 1 ray per pixel, hard shadows, low-poly 10k cars (23,736 triangles): 423.6 s | **End of project:** BVH and distributed ray tracing, full-detail cars (219,276 triangles), 16 rays per pixel, soft shadows, reflections, glass: 126.2 s. Same camera, 1280x720, 4-core cloud VM |
+
+| | | |
+|---|---|---|
+| ![STI front](images/closeup_sti_front.png) | ![STI wheel](images/closeup_sti_wheel.png) | ![Integra front](images/closeup_integra_front.png) |
+| STI grille and badges | STI wheel and front bumper | Integra headlights and plate |
+
+Close-ups of the full-detail cars, 1280x720 at 32 rays per pixel. Every
+original material and texture is kept; only the body paint is recolored.
 
 ![BVH boxes](images/bvh_boxes.png)
 
 **The BVH over the STI** at depth 1 (2 boxes) and depth 7 (128 boxes), drawn
 by `tools/draw_bvh.py`. A ray that misses a box skips every triangle inside it.
+
+**BVH only, same settings:** the BVH changes speed, not pixels.
 
 | | |
 |---|---|
