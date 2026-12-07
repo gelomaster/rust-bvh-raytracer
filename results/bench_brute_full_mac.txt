@@ -1,0 +1,23 @@
+Benchmark: 800x600, tile 32px, median of 1 run(s), machine has 8 logical cores
+
+== sphere_1000: 960 triangles, BVH build 0.000 s ==
+  serial reference          0.228 s
+  8 thread(s): brute force 0.886 s, BVH 0.037 s, BVH speedup 24.05x, 0 differing pixels
+   8 thread(s)              0.037 s   speedup  6.20x   image matches
+
+== sphere_10000: 10200 triangles, BVH build 0.002 s ==
+  serial reference          0.342 s
+  8 thread(s): brute force 9.462 s, BVH 0.063 s, BVH speedup 149.52x, 0 differing pixels
+   8 thread(s)              0.063 s   speedup  5.41x   image matches
+
+== sphere_100000: 100488 triangles, BVH build 0.031 s ==
+  serial reference          0.466 s
+  8 thread(s): brute force 99.901 s, BVH 0.077 s, BVH speedup 1302.57x, 0 differing pixels
+   8 thread(s)              0.077 s   speedup  6.07x   image matches
+
+== sphere_1000000: 1002000 triangles, BVH build 0.315 s ==
+  serial reference          0.658 s
+  8 thread(s): brute force 957.660 s, BVH 0.129 s, BVH speedup 7442.77x, 0 differing pixels
+   8 thread(s)              0.129 s   speedup  5.12x   image matches
+
+Wrote results/bench_brute_full_mac.csv
