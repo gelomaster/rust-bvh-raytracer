@@ -58,9 +58,9 @@ def conditions(rows, hardware):
     return f"{text}. {hardware}" if hardware else text
 
 
-def bvh_vs_brute(rows, out, hardware):
+def bvh_vs_brute(rows, out, hardware, threads=1):
     # Same sphere scene at growing triangle counts, so only the count changes.
-    one = sorted((r for r in rows if r["threads"] == 1 and r["scene"].startswith("sphere")), key=lambda r: r["triangles"])
+    one = sorted((r for r in rows if r["threads"] == threads and r["scene"].startswith("sphere")), key=lambda r: r["triangles"])
     fig, ax = plt.subplots(figsize=(8, 5.2), dpi=200)
     style(ax)
 
@@ -76,7 +76,7 @@ def bvh_vs_brute(rows, out, hardware):
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g} s"))
     ax.yaxis.set_minor_formatter(FuncFormatter(lambda v, _: ""))
     ax.set_xlabel("Triangles in the sphere mesh", color=TEXT, fontsize=12)
-    ax.set_ylabel("Render time, 1 thread (seconds)", color=TEXT, fontsize=12)
+    ax.set_ylabel(f"Render time, {threads} thread{'s' if threads > 1 else ''} (seconds)", color=TEXT, fontsize=12)
     ax.set_title("BVH vs brute force", color=TEXT, fontsize=15, loc="left", fontweight="bold")
 
     # Direct labels at the last point of each line.
@@ -90,13 +90,15 @@ def bvh_vs_brute(rows, out, hardware):
         if both:
             r = both[-1]
             ax.annotate(
-                f"{r['brute'] / r['median_seconds']:.0f}x faster\nat {r['triangles']:,} triangles",
+                f"{r['brute'] / r['median_seconds']:,.0f}x faster\nat {r['triangles']:,} triangles",
                 (r["triangles"], (r["brute"] * r["median_seconds"]) ** 0.5),
                 xytext=(10, 0), textcoords="offset points", ha="left", va="center", color=TEXT, fontsize=11,
             )
-    ax.legend(frameon=False, fontsize=11, labelcolor=TEXT, loc="lower right")
-    fig.text(0.01, 0.01, conditions(rows, hardware) + ".\nBrute force is only timed on the smaller scenes.",
-             color=MUTED, fontsize=7.5)
+    ax.legend(frameon=False, fontsize=11, labelcolor=TEXT, loc="upper left")
+    note = conditions(rows, hardware)
+    if len(brute) < len(bvh):
+        note += ".\nBrute force is only timed on the smaller scenes."
+    fig.text(0.01, 0.01, note, color=MUTED, fontsize=7.5)
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(out)
     plt.close(fig)
@@ -167,13 +169,14 @@ def main():
     ap.add_argument("csv")
     ap.add_argument("out_dir")
     ap.add_argument("--hardware", default="", help="CPU and core count, printed under the charts")
+    ap.add_argument("--time-threads", type=int, default=1, help="thread count for the BVH vs brute-force chart")
     ap.add_argument("--charts", default="time,threads,cost", help="which charts: time,threads,cost")
     args = ap.parse_args()
     rows = load(args.csv)
     charts = args.charts.split(",")
     os.makedirs(args.out_dir, exist_ok=True)
     if "time" in charts:
-        bvh_vs_brute(rows, os.path.join(args.out_dir, "bench_bvh_vs_brute.png"), args.hardware)
+        bvh_vs_brute(rows, os.path.join(args.out_dir, "bench_bvh_vs_brute.png"), args.hardware, args.time_threads)
     if "threads" in charts:
         thread_speedup(rows, os.path.join(args.out_dir, "bench_thread_speedup.png"), args.hardware)
     if "cost" in charts and rows[0].get("bvh_tests_per_ray"):

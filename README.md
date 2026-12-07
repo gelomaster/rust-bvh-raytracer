@@ -83,6 +83,24 @@ per triangle at 800x600), since brute force tests every triangle for every
 ray. The two measured rows confirm the linear growth (10.6x the triangles,
 9.9x the time).
 
+**Brute force measured all the way to 1M triangles, on 8 threads.** Timing
+1M triangles brute force on 1 thread would take about 85 min, so we ran the
+full sphere series on 8 threads instead, 1 run each (same Mac, 800x600;
+[`results/bench_brute_full_mac.csv`](results/bench_brute_full_mac.csv),
+log: [`results/bench_brute_full_mac.txt`](results/bench_brute_full_mac.txt)).
+This is the data in the BVH vs brute force chart below.
+
+| Triangles | Brute force, 8 threads | BVH, 8 threads | BVH speedup | Differing pixels |
+|---:|---:|---:|---:|---:|
+| 960 | 0.886 s | 0.037 s | 24x | 0 |
+| 10,200 | 9.46 s | 0.063 s | 150x | 0 |
+| 100,488 | 99.9 s | 0.077 s | 1,303x | 0 |
+| 1,002,000 | 957.7 s (16 min) | 0.129 s | 7,443x | 0 |
+
+Brute force grows almost exactly 10x per 10x triangles (9.46 s, 99.9 s,
+957.7 s), while the BVH only goes from 0.037 s to 0.129 s over a 1,000x
+larger mesh.
+
 - **BVH vs brute force:** every scene gives 0 differing pixels. Brute force
   grows linearly with the triangle count (10x the triangles, 10x the time),
   while the BVH time barely moves from 1k to 1M triangles (0.21 s to 0.60 s),

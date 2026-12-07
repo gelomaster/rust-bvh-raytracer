@@ -18,6 +18,6 @@ repository root with `cargo build --release` first.
 | `bench_ray_cost.png` | `renderer bench --threads 1 --runs 1 --tris 1000,10000,100000,1000000 --brute-max 0 --csv results/ray_cost.csv`, then `python3 tools/plot_bench.py results/ray_cost.csv images --charts cost` |
 | `bench_tile_size.png` | `renderer bench --threads 1,4 --runs 7 --tile T --tris 100000 --obj models/sti/full/all.obj --brute-max 0` for T = 4 ... 256, merged into `results/tile_sweep_cloud_4core.csv`, then `python3 tools/plot_tiles.py results/tile_sweep_cloud_4core.csv images/bench_tile_size.png` |
 | `bvh_boxes.png` | `python3 tools/draw_bvh.py images/realism_after.png images/bvh_boxes.png` |
-| `bench_*.png` | `python3 tools/plot_bench.py results/bench_results_mac.csv images --charts time,threads --hardware "Apple M1 Pro (8 cores), macOS"` |
+| `bench_*.png` | `python3 tools/plot_bench.py results/bench_results_mac.csv images --charts threads --hardware "Apple M1 Pro (8 cores), macOS"` and `python3 tools/plot_bench.py results/bench_brute_full_mac.csv images --charts time --time-threads 8 --hardware "Apple M1 Pro (8 cores), macOS"` |
 
 `renderer` is `target/release/renderer` (or `cargo run --release --`).
