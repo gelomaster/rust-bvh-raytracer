@@ -1,7 +1,7 @@
 """Chart of multithreaded speedup vs tile size, from `renderer bench` runs
 at several --tile values merged into one CSV.
 
-    python3 tools/plot_tiles.py results/tile_sweep_cloud_4core.csv images/bench_tile_size.png --hardware "..."
+    python3 tools/plot_tiles.py results/tile_sweep_mac.csv images/bench_tile_size.png --hardware "..."
 """
 import argparse
 import csv
