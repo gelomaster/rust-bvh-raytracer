@@ -9,7 +9,7 @@ Integra in a garage.
 
 ![Hero image](images/hero.png)
 
-_Hero image: 1920x1080, 64 rays per pixel, 219,276 car triangles, 19.1 min on a 4-core cloud VM._
+_Hero image: 1920x1080, 64 rays per pixel, 219,276 car triangles, 8.1 min on an 8-core Apple M1 Pro._
 
 ## Who built what
 
@@ -50,7 +50,7 @@ Needs Rust (stable, edition 2024). Always use `--release`; debug builds are 10-5
 git clone https://github.com/gelomaster/rust-bvh-raytracer
 cd rust-bvh-raytracer
 cargo test --release                      # unit tests, incl. BVH == brute force
-cargo run --release -- garage --out hero.png   # hero image, ~2 min at 1280x720
+cargo run --release -- garage --out hero.png   # hero image, ~1 min at 1280x720
 cargo run --release -- bench              # thread / triangle benchmark
 cargo run --release -- explore            # fly the camera around the garage live
 cargo run --release -- help               # every command and flag
@@ -120,35 +120,36 @@ larger mesh.
   thread count produces the same image as the single-threaded reference.
 - Brute force above 20,000 triangles is estimated rather than timed (see
   above); those scenes are still checked BVH == brute force at 64x48.
-- We also ran the same benchmark on a 4-core Intel Xeon cloud VM
-  ([`results/bench_results_cloud_4core.csv`](results/bench_results_cloud_4core.csv)):
-  BVH speedup 197x at 10,200 triangles and 3.1-3.8x on 4 threads, with no
-  gain at 8 threads since that machine only has 4 cores.
 
 ![BVH vs brute force](images/bench_bvh_vs_brute.png)
 ![Work per ray](images/bench_ray_cost.png)
 ![Thread speedup](images/bench_thread_speedup.png)
 
-**Tile size.** We swept the tile size from 4 to 256 px on 4 threads
-([`results/tile_sweep_cloud_4core.csv`](results/tile_sweep_cloud_4core.csv),
-cloud VM, 800x600). Up to 32 px the speedup stays near 4x (the differences are
-run-to-run noise). Past that it falls off: at 256 px an 800x600 image has only
-12 tiles, so when a thread finishes its last tile the others are still busy
-with theirs and cores sit idle (1.2x on the STI). 32 px is the largest size
-that keeps every core busy, which is why it is our default.
+**Tile size.** We swept the tile size from 4 to 256 px on 8 threads
+([`results/tile_sweep_mac.csv`](results/tile_sweep_mac.csv), M1 Pro,
+800x600, median of 7 runs). Up to 64 px the speedup stays between about 4.6x
+and 6.2x (the differences are mostly run-to-run noise). Past that it falls off:
+at 256 px an 800x600 image has only 12 tiles, so when a thread finishes its
+last tile the others are still busy with theirs and cores sit idle (1.2x on
+the STI, 2.3x on the sphere). Small tiles keep every core busy; we use 32 px
+as the default.
 
 ![Tile size](images/bench_tile_size.png)
 
 On the hero scene, the BVH takes the garage with 10k-triangle cars
-(`garage --fast --detail 10000`, 1280x720, 1 ray per pixel, 4 threads) from
-423.6 s with brute force to 2.57 s with the BVH (165x), with identical pixels.
+(`garage --fast --detail 10000`, 1280x720, 1 ray per pixel, 8 threads) from
+82.3 s with brute force to 1.57 s with the BVH (52x), with identical pixels.
+This scene gains less than the 1M sphere because its cars only have 23,736
+triangles; the speedup grows with the triangle count.
 
 For the full hero image (1920x1080, 64 rays per pixel, 219,276 triangles) the
-BVH render took 19.1 min. We did not run it brute force: brute-force time grows
-in step with the triangle count (10x the triangles took 10x the time above),
-the full cars have 9.3x the triangles of the 10k cars while the BVH only gets
-about 1.4x slower, so brute force would be roughly 1,000x slower, about
-**2 weeks** on the same machine (an estimate, not a measurement).
+BVH render took 8.1 min (488.6 s). We did not run it brute force. Brute-force
+time grows in step with the triangle count (10x the triangles took 10x the
+time above), and the full cars have 9.3x the triangles of the 10k cars, so the
+1-ray garage would take about 761 s brute force, while the BVH renders it in
+1.52 s (no slower than the 10k cars). That is about 500x, so the hero image
+would take roughly **3 days** brute force on the same laptop (an estimate, not
+a measurement).
 
 ## Images
 
@@ -158,7 +159,7 @@ All images are full resolution in `images/`, rendered by the commands in
 | | |
 |---|---|
 | ![Start of project](images/before_brute_force.png) | ![End of project](images/realism_after.png) |
-| **Start of project:** brute force, 1 ray per pixel, hard shadows, low-poly 10k cars (23,736 triangles): 423.6 s | **End of project:** BVH and distributed ray tracing, full-detail cars (219,276 triangles), 16 rays per pixel, soft shadows, reflections, glass: 126.2 s. Same camera, 1280x720, 4-core cloud VM |
+| **Start of project:** brute force, 1 ray per pixel, hard shadows, low-poly 10k cars (23,736 triangles): 82.3 s | **End of project:** BVH and distributed ray tracing, full-detail cars (219,276 triangles), 16 rays per pixel, soft shadows, reflections, glass: 53.8 s. Same camera, 1280x720, 8-core M1 Pro |
 
 | | | |
 |---|---|---|
@@ -178,7 +179,7 @@ by `tools/draw_bvh.py`. A ray that misses a box skips every triangle inside it.
 | | |
 |---|---|
 | ![Before](images/before_brute_force.png) | ![After](images/after_bvh.png) |
-| **Before:** brute force, 423.6 s (1280x720, 1 ray per pixel, 23,736 triangles, 4 threads) | **After:** BVH, 2.57 s (165x faster), same camera, identical pixels |
+| **Before:** brute force, 82.3 s (1280x720, 1 ray per pixel, 23,736 triangles, 8 threads) | **After:** BVH, 1.57 s (52x faster), same camera, identical pixels |
 
 | | |
 |---|---|
@@ -303,8 +304,8 @@ matches the single-threaded one exactly (tested in `render.rs`).
 `models/<car>/<detail>/all.obj` is the whole car as one untextured mesh, for
 `bench --obj` (for example `--obj models/sti/10000/all.obj,models/integra/full/all.obj`).
 
-With the BVH, `garage --detail full` at 1280x720 takes about 2 minutes on a
-4-core cloud machine at 16 rays per pixel (`--spp 4` is about 4x faster for
+With the BVH, `garage --detail full` at 1280x720 takes about 54 s on an
+8-core M1 Pro at 16 rays per pixel (`--spp 4` is about 4x faster for
 previews, `--fast` about a second).
 
 Pick a camera with the viewer below, then pass it to `garage`:
