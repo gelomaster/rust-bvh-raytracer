@@ -1,0 +1,536 @@
+== machine
+Apple M1 Pro
+8
+Fri Dec 11 16:49:01 PST 2026
+
+== garage --fast --detail 10000 --no-bvh --out images/before_brute_force.png
+Loaded OBJ: 3432 vertices, 3432 normals, 3072 triangles
+Loaded OBJ: 17 vertices, 17 normals, 7 triangles
+Loaded OBJ: 3291 vertices, 3291 normals, 2348 triangles
+Loaded OBJ: 21 vertices, 21 normals, 16 triangles
+Loaded OBJ: 157 vertices, 157 normals, 89 triangles
+Loaded OBJ: 235 vertices, 235 normals, 145 triangles
+Loaded OBJ: 227 vertices, 227 normals, 198 triangles
+Loaded OBJ: 33 vertices, 33 normals, 13 triangles
+Loaded OBJ: 49 vertices, 49 normals, 24 triangles
+Loaded OBJ: 1268 vertices, 1268 normals, 860 triangles
+Loaded OBJ: 16 vertices, 16 normals, 12 triangles
+Loaded OBJ: 10 vertices, 10 normals, 4 triangles
+Loaded OBJ: 10 vertices, 10 normals, 4 triangles
+Loaded OBJ: 906 vertices, 906 normals, 562 triangles
+Loaded OBJ: 280 vertices, 280 normals, 142 triangles
+Loaded OBJ: 37 vertices, 37 normals, 35 triangles
+Loaded OBJ: 4570 vertices, 4570 normals, 2797 triangles
+Loaded OBJ: 53 vertices, 53 normals, 20 triangles
+Loaded OBJ: 42 vertices, 42 normals, 34 triangles
+Loaded OBJ: 74 vertices, 74 normals, 97 triangles
+Loaded OBJ: 18 vertices, 18 normals, 8 triangles
+Loaded OBJ: 102 vertices, 102 normals, 40 triangles
+Loaded OBJ: 65 vertices, 65 normals, 25 triangles
+Loaded OBJ: 501 vertices, 501 normals, 396 triangles
+Loaded OBJ: 3576 vertices, 3576 normals, 1947 triangles
+Loaded OBJ: 372 vertices, 372 normals, 198 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 84 vertices, 84 normals, 58 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 84 vertices, 84 normals, 58 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 97 vertices, 97 normals, 166 triangles
+Loaded OBJ: 971 vertices, 971 normals, 664 triangles
+Loaded OBJ: 35 vertices, 35 normals, 31 triangles
+Loaded OBJ: 111 vertices, 111 normals, 51 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 97 vertices, 97 normals, 166 triangles
+Loaded OBJ: 971 vertices, 971 normals, 664 triangles
+Loaded OBJ: 35 vertices, 35 normals, 31 triangles
+Loaded OBJ: 111 vertices, 111 normals, 51 triangles
+Loaded OBJ: 48 vertices, 48 normals, 31 triangles
+Loaded OBJ: 111 vertices, 111 normals, 51 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 98 vertices, 98 normals, 167 triangles
+Loaded OBJ: 1013 vertices, 1013 normals, 663 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 98 vertices, 98 normals, 167 triangles
+Loaded OBJ: 1013 vertices, 1013 normals, 663 triangles
+Loaded OBJ: 48 vertices, 48 normals, 31 triangles
+Loaded OBJ: 111 vertices, 111 normals, 51 triangles
+Loaded OBJ: 18 vertices, 18 normals, 16 triangles
+Loaded OBJ: 605 vertices, 605 normals, 446 triangles
+Loaded OBJ: 158 vertices, 158 normals, 97 triangles
+Loaded OBJ: 217 vertices, 217 normals, 106 triangles
+Loaded OBJ: 18 vertices, 18 normals, 12 triangles
+Loaded OBJ: 31 vertices, 31 normals, 27 triangles
+Loaded OBJ: 818 vertices, 818 normals, 476 triangles
+Loaded OBJ: 231 vertices, 231 normals, 117 triangles
+Loaded OBJ: 26 vertices, 26 normals, 22 triangles
+Loaded OBJ: 115 vertices, 115 normals, 157 triangles
+Loaded OBJ: 1157 vertices, 1157 normals, 811 triangles
+Loaded OBJ: 103 vertices, 103 normals, 70 triangles
+Loaded OBJ: 104 vertices, 104 normals, 56 triangles
+Loaded OBJ: 190 vertices, 190 normals, 165 triangles
+Loaded OBJ: 225 vertices, 225 normals, 195 triangles
+Loaded OBJ: 195 vertices, 195 normals, 163 triangles
+Loaded OBJ: 708 vertices, 708 normals, 447 triangles
+Loaded OBJ: 76 vertices, 76 normals, 94 triangles
+Loaded OBJ: 3050 vertices, 3050 normals, 2706 triangles
+Garage scene: 23328 car triangles + 408 prop triangles, 3 lights, 1 rays/pixel
+Rendering 1280x720 on 8 thread(s), 32px tiles...
+Render time: 85.171 s
+Saved images/before_brute_force.png
+
+== garage --fast --detail 10000 --out images/after_bvh.png
+Loaded OBJ: 3432 vertices, 3432 normals, 3072 triangles
+Loaded OBJ: 17 vertices, 17 normals, 7 triangles
+Loaded OBJ: 3291 vertices, 3291 normals, 2348 triangles
+Loaded OBJ: 21 vertices, 21 normals, 16 triangles
+Loaded OBJ: 157 vertices, 157 normals, 89 triangles
+Loaded OBJ: 235 vertices, 235 normals, 145 triangles
+Loaded OBJ: 227 vertices, 227 normals, 198 triangles
+Loaded OBJ: 33 vertices, 33 normals, 13 triangles
+Loaded OBJ: 49 vertices, 49 normals, 24 triangles
+Loaded OBJ: 1268 vertices, 1268 normals, 860 triangles
+Loaded OBJ: 16 vertices, 16 normals, 12 triangles
+Loaded OBJ: 10 vertices, 10 normals, 4 triangles
+Loaded OBJ: 10 vertices, 10 normals, 4 triangles
+Loaded OBJ: 906 vertices, 906 normals, 562 triangles
+Loaded OBJ: 280 vertices, 280 normals, 142 triangles
+Loaded OBJ: 37 vertices, 37 normals, 35 triangles
+Loaded OBJ: 4570 vertices, 4570 normals, 2797 triangles
+Loaded OBJ: 53 vertices, 53 normals, 20 triangles
+Loaded OBJ: 42 vertices, 42 normals, 34 triangles
+Loaded OBJ: 74 vertices, 74 normals, 97 triangles
+Loaded OBJ: 18 vertices, 18 normals, 8 triangles
+Loaded OBJ: 102 vertices, 102 normals, 40 triangles
+Loaded OBJ: 65 vertices, 65 normals, 25 triangles
+Loaded OBJ: 501 vertices, 501 normals, 396 triangles
+Loaded OBJ: 3576 vertices, 3576 normals, 1947 triangles
+Loaded OBJ: 372 vertices, 372 normals, 198 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 84 vertices, 84 normals, 58 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 84 vertices, 84 normals, 58 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 97 vertices, 97 normals, 166 triangles
+Loaded OBJ: 971 vertices, 971 normals, 664 triangles
+Loaded OBJ: 35 vertices, 35 normals, 31 triangles
+Loaded OBJ: 111 vertices, 111 normals, 51 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 97 vertices, 97 normals, 166 triangles
+Loaded OBJ: 971 vertices, 971 normals, 664 triangles
+Loaded OBJ: 35 vertices, 35 normals, 31 triangles
+Loaded OBJ: 111 vertices, 111 normals, 51 triangles
+Loaded OBJ: 48 vertices, 48 normals, 31 triangles
+Loaded OBJ: 111 vertices, 111 normals, 51 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 98 vertices, 98 normals, 167 triangles
+Loaded OBJ: 1013 vertices, 1013 normals, 663 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 98 vertices, 98 normals, 167 triangles
+Loaded OBJ: 1013 vertices, 1013 normals, 663 triangles
+Loaded OBJ: 48 vertices, 48 normals, 31 triangles
+Loaded OBJ: 111 vertices, 111 normals, 51 triangles
+Loaded OBJ: 18 vertices, 18 normals, 16 triangles
+Loaded OBJ: 605 vertices, 605 normals, 446 triangles
+Loaded OBJ: 158 vertices, 158 normals, 97 triangles
+Loaded OBJ: 217 vertices, 217 normals, 106 triangles
+Loaded OBJ: 18 vertices, 18 normals, 12 triangles
+Loaded OBJ: 31 vertices, 31 normals, 27 triangles
+Loaded OBJ: 818 vertices, 818 normals, 476 triangles
+Loaded OBJ: 231 vertices, 231 normals, 117 triangles
+Loaded OBJ: 26 vertices, 26 normals, 22 triangles
+Loaded OBJ: 115 vertices, 115 normals, 157 triangles
+Loaded OBJ: 1157 vertices, 1157 normals, 811 triangles
+Loaded OBJ: 103 vertices, 103 normals, 70 triangles
+Loaded OBJ: 104 vertices, 104 normals, 56 triangles
+Loaded OBJ: 190 vertices, 190 normals, 165 triangles
+Loaded OBJ: 225 vertices, 225 normals, 195 triangles
+Loaded OBJ: 195 vertices, 195 normals, 163 triangles
+Loaded OBJ: 708 vertices, 708 normals, 447 triangles
+Loaded OBJ: 76 vertices, 76 normals, 94 triangles
+Loaded OBJ: 3050 vertices, 3050 normals, 2706 triangles
+Garage scene: 23328 car triangles + 408 prop triangles, 3 lights, 1 rays/pixel
+Rendering 1280x720 on 8 thread(s), 32px tiles...
+Render time: 1.680 s
+Saved images/after_bvh.png
+
+== garage --fast --out images/realism_before.png
+Loaded OBJ: 28226 vertices, 28226 normals, 45581 triangles
+Loaded OBJ: 123 vertices, 123 normals, 107 triangles
+Loaded OBJ: 19247 vertices, 19247 normals, 23806 triangles
+Loaded OBJ: 230 vertices, 230 normals, 245 triangles
+Loaded OBJ: 1007 vertices, 1007 normals, 1322 triangles
+Loaded OBJ: 1417 vertices, 1417 normals, 2162 triangles
+Loaded OBJ: 1715 vertices, 1715 normals, 1960 triangles
+Loaded OBJ: 129 vertices, 129 normals, 196 triangles
+Loaded OBJ: 47 vertices, 47 normals, 64 triangles
+Loaded OBJ: 10139 vertices, 10139 normals, 12786 triangles
+Loaded OBJ: 127 vertices, 127 normals, 92 triangles
+Loaded OBJ: 77 vertices, 77 normals, 70 triangles
+Loaded OBJ: 73 vertices, 73 normals, 66 triangles
+Loaded OBJ: 5443 vertices, 5443 normals, 8350 triangles
+Loaded OBJ: 2032 vertices, 2032 normals, 2116 triangles
+Loaded OBJ: 393 vertices, 393 normals, 534 triangles
+Loaded OBJ: 42764 vertices, 42764 normals, 55078 triangles
+Loaded OBJ: 591 vertices, 591 normals, 986 triangles
+Loaded OBJ: 42 vertices, 42 normals, 34 triangles
+Loaded OBJ: 173 vertices, 173 normals, 223 triangles
+Loaded OBJ: 18 vertices, 18 normals, 8 triangles
+Loaded OBJ: 584 vertices, 584 normals, 596 triangles
+Loaded OBJ: 391 vertices, 391 normals, 388 triangles
+Loaded OBJ: 3820 vertices, 3820 normals, 5900 triangles
+Loaded OBJ: 21255 vertices, 21255 normals, 28900 triangles
+Loaded OBJ: 3023 vertices, 3023 normals, 2940 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 158 vertices, 158 normals, 144 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 158 vertices, 158 normals, 144 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 136 vertices, 136 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 136 vertices, 136 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 135 vertices, 135 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 135 vertices, 135 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 18 vertices, 18 normals, 16 triangles
+Loaded OBJ: 959 vertices, 959 normals, 1109 triangles
+Loaded OBJ: 292 vertices, 292 normals, 244 triangles
+Loaded OBJ: 282 vertices, 282 normals, 266 triangles
+Loaded OBJ: 18 vertices, 18 normals, 12 triangles
+Loaded OBJ: 56 vertices, 56 normals, 68 triangles
+Loaded OBJ: 1177 vertices, 1177 normals, 1183 triangles
+Loaded OBJ: 414 vertices, 414 normals, 294 triangles
+Loaded OBJ: 26 vertices, 26 normals, 22 triangles
+Loaded OBJ: 294 vertices, 294 normals, 390 triangles
+Loaded OBJ: 1846 vertices, 1846 normals, 2012 triangles
+Loaded OBJ: 172 vertices, 172 normals, 178 triangles
+Loaded OBJ: 172 vertices, 172 normals, 140 triangles
+Loaded OBJ: 308 vertices, 308 normals, 330 triangles
+Loaded OBJ: 266 vertices, 266 normals, 398 triangles
+Loaded OBJ: 425 vertices, 425 normals, 406 triangles
+Loaded OBJ: 1020 vertices, 1020 normals, 1108 triangles
+Loaded OBJ: 181 vertices, 181 normals, 236 triangles
+Loaded OBJ: 5317 vertices, 5317 normals, 6706 triangles
+Garage scene: 219276 car triangles + 408 prop triangles, 3 lights, 1 rays/pixel
+Rendering 1280x720 on 8 thread(s), 32px tiles...
+Render time: 1.745 s
+Saved images/realism_before.png
+
+== garage --out images/realism_after.png
+Loaded OBJ: 28226 vertices, 28226 normals, 45581 triangles
+Loaded OBJ: 123 vertices, 123 normals, 107 triangles
+Loaded OBJ: 19247 vertices, 19247 normals, 23806 triangles
+Loaded OBJ: 230 vertices, 230 normals, 245 triangles
+Loaded OBJ: 1007 vertices, 1007 normals, 1322 triangles
+Loaded OBJ: 1417 vertices, 1417 normals, 2162 triangles
+Loaded OBJ: 1715 vertices, 1715 normals, 1960 triangles
+Loaded OBJ: 129 vertices, 129 normals, 196 triangles
+Loaded OBJ: 47 vertices, 47 normals, 64 triangles
+Loaded OBJ: 10139 vertices, 10139 normals, 12786 triangles
+Loaded OBJ: 127 vertices, 127 normals, 92 triangles
+Loaded OBJ: 77 vertices, 77 normals, 70 triangles
+Loaded OBJ: 73 vertices, 73 normals, 66 triangles
+Loaded OBJ: 5443 vertices, 5443 normals, 8350 triangles
+Loaded OBJ: 2032 vertices, 2032 normals, 2116 triangles
+Loaded OBJ: 393 vertices, 393 normals, 534 triangles
+Loaded OBJ: 42764 vertices, 42764 normals, 55078 triangles
+Loaded OBJ: 591 vertices, 591 normals, 986 triangles
+Loaded OBJ: 42 vertices, 42 normals, 34 triangles
+Loaded OBJ: 173 vertices, 173 normals, 223 triangles
+Loaded OBJ: 18 vertices, 18 normals, 8 triangles
+Loaded OBJ: 584 vertices, 584 normals, 596 triangles
+Loaded OBJ: 391 vertices, 391 normals, 388 triangles
+Loaded OBJ: 3820 vertices, 3820 normals, 5900 triangles
+Loaded OBJ: 21255 vertices, 21255 normals, 28900 triangles
+Loaded OBJ: 3023 vertices, 3023 normals, 2940 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 158 vertices, 158 normals, 144 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 158 vertices, 158 normals, 144 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 136 vertices, 136 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 136 vertices, 136 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 135 vertices, 135 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 135 vertices, 135 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 18 vertices, 18 normals, 16 triangles
+Loaded OBJ: 959 vertices, 959 normals, 1109 triangles
+Loaded OBJ: 292 vertices, 292 normals, 244 triangles
+Loaded OBJ: 282 vertices, 282 normals, 266 triangles
+Loaded OBJ: 18 vertices, 18 normals, 12 triangles
+Loaded OBJ: 56 vertices, 56 normals, 68 triangles
+Loaded OBJ: 1177 vertices, 1177 normals, 1183 triangles
+Loaded OBJ: 414 vertices, 414 normals, 294 triangles
+Loaded OBJ: 26 vertices, 26 normals, 22 triangles
+Loaded OBJ: 294 vertices, 294 normals, 390 triangles
+Loaded OBJ: 1846 vertices, 1846 normals, 2012 triangles
+Loaded OBJ: 172 vertices, 172 normals, 178 triangles
+Loaded OBJ: 172 vertices, 172 normals, 140 triangles
+Loaded OBJ: 308 vertices, 308 normals, 330 triangles
+Loaded OBJ: 266 vertices, 266 normals, 398 triangles
+Loaded OBJ: 425 vertices, 425 normals, 406 triangles
+Loaded OBJ: 1020 vertices, 1020 normals, 1108 triangles
+Loaded OBJ: 181 vertices, 181 normals, 236 triangles
+Loaded OBJ: 5317 vertices, 5317 normals, 6706 triangles
+Garage scene: 219276 car triangles + 408 prop triangles, 3 lights, 16 rays/pixel
+Rendering 1280x720 on 8 thread(s), 32px tiles...
+Render time: 58.814 s
+Saved images/realism_after.png
+
+== garage --size 1920x1080 --spp 64 --eye 3.4,1.5,4.4 --target -0.4,0.5,-0.4 --fov 42 --out images/hero.png
+Loaded OBJ: 28226 vertices, 28226 normals, 45581 triangles
+Loaded OBJ: 123 vertices, 123 normals, 107 triangles
+Loaded OBJ: 19247 vertices, 19247 normals, 23806 triangles
+Loaded OBJ: 230 vertices, 230 normals, 245 triangles
+Loaded OBJ: 1007 vertices, 1007 normals, 1322 triangles
+Loaded OBJ: 1417 vertices, 1417 normals, 2162 triangles
+Loaded OBJ: 1715 vertices, 1715 normals, 1960 triangles
+Loaded OBJ: 129 vertices, 129 normals, 196 triangles
+Loaded OBJ: 47 vertices, 47 normals, 64 triangles
+Loaded OBJ: 10139 vertices, 10139 normals, 12786 triangles
+Loaded OBJ: 127 vertices, 127 normals, 92 triangles
+Loaded OBJ: 77 vertices, 77 normals, 70 triangles
+Loaded OBJ: 73 vertices, 73 normals, 66 triangles
+Loaded OBJ: 5443 vertices, 5443 normals, 8350 triangles
+Loaded OBJ: 2032 vertices, 2032 normals, 2116 triangles
+Loaded OBJ: 393 vertices, 393 normals, 534 triangles
+Loaded OBJ: 42764 vertices, 42764 normals, 55078 triangles
+Loaded OBJ: 591 vertices, 591 normals, 986 triangles
+Loaded OBJ: 42 vertices, 42 normals, 34 triangles
+Loaded OBJ: 173 vertices, 173 normals, 223 triangles
+Loaded OBJ: 18 vertices, 18 normals, 8 triangles
+Loaded OBJ: 584 vertices, 584 normals, 596 triangles
+Loaded OBJ: 391 vertices, 391 normals, 388 triangles
+Loaded OBJ: 3820 vertices, 3820 normals, 5900 triangles
+Loaded OBJ: 21255 vertices, 21255 normals, 28900 triangles
+Loaded OBJ: 3023 vertices, 3023 normals, 2940 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 158 vertices, 158 normals, 144 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 4 vertices, 4 normals, 2 triangles
+Loaded OBJ: 16 vertices, 16 normals, 14 triangles
+Loaded OBJ: 158 vertices, 158 normals, 144 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 136 vertices, 136 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 136 vertices, 136 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 135 vertices, 135 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 32 vertices, 32 normals, 30 triangles
+Loaded OBJ: 36 vertices, 36 normals, 34 triangles
+Loaded OBJ: 316 vertices, 316 normals, 414 triangles
+Loaded OBJ: 1512 vertices, 1512 normals, 1646 triangles
+Loaded OBJ: 135 vertices, 135 normals, 80 triangles
+Loaded OBJ: 128 vertices, 128 normals, 128 triangles
+Loaded OBJ: 18 vertices, 18 normals, 16 triangles
+Loaded OBJ: 959 vertices, 959 normals, 1109 triangles
+Loaded OBJ: 292 vertices, 292 normals, 244 triangles
+Loaded OBJ: 282 vertices, 282 normals, 266 triangles
+Loaded OBJ: 18 vertices, 18 normals, 12 triangles
+Loaded OBJ: 56 vertices, 56 normals, 68 triangles
+Loaded OBJ: 1177 vertices, 1177 normals, 1183 triangles
+Loaded OBJ: 414 vertices, 414 normals, 294 triangles
+Loaded OBJ: 26 vertices, 26 normals, 22 triangles
+Loaded OBJ: 294 vertices, 294 normals, 390 triangles
+Loaded OBJ: 1846 vertices, 1846 normals, 2012 triangles
+Loaded OBJ: 172 vertices, 172 normals, 178 triangles
+Loaded OBJ: 172 vertices, 172 normals, 140 triangles
+Loaded OBJ: 308 vertices, 308 normals, 330 triangles
+Loaded OBJ: 266 vertices, 266 normals, 398 triangles
+Loaded OBJ: 425 vertices, 425 normals, 406 triangles
+Loaded OBJ: 1020 vertices, 1020 normals, 1108 triangles
+Loaded OBJ: 181 vertices, 181 normals, 236 triangles
+Loaded OBJ: 5317 vertices, 5317 normals, 6706 triangles
+Garage scene: 219276 car triangles + 408 prop triangles, 3 lights, 64 rays/pixel
+Rendering 1920x1080 on 8 thread(s), 32px tiles...
+Render time: 540.702 s
+Saved images/hero.png
+
+== bench --threads 1,8 --runs 7 --tile 4 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_4.csv
+Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
+Benchmark: 800x600, tile 4px, median of 7 run(s), machine has 8 logical cores
+
+== sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.473 s
+   1 thread(s)              0.444 s   speedup  1.00x   image matches
+   8 thread(s)              0.114 s   speedup  3.88x   image matches
+
+== sti_full: 194510 triangles, BVH build 0.061 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.288 s
+   1 thread(s)              0.263 s   speedup  1.00x   image matches
+   8 thread(s)              0.047 s   speedup  5.56x   image matches
+
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_4.csv
+
+== bench --threads 1,8 --runs 7 --tile 8 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_8.csv
+Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
+Benchmark: 800x600, tile 8px, median of 7 run(s), machine has 8 logical cores
+
+== sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.471 s
+   1 thread(s)              0.438 s   speedup  1.00x   image matches
+   8 thread(s)              0.074 s   speedup  5.89x   image matches
+
+== sti_full: 194510 triangles, BVH build 0.048 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.291 s
+   1 thread(s)              0.259 s   speedup  1.00x   image matches
+   8 thread(s)              0.055 s   speedup  4.73x   image matches
+
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_8.csv
+
+== bench --threads 1,8 --runs 7 --tile 16 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_16.csv
+Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
+Benchmark: 800x600, tile 16px, median of 7 run(s), machine has 8 logical cores
+
+== sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.468 s
+   1 thread(s)              0.435 s   speedup  1.00x   image matches
+   8 thread(s)              0.071 s   speedup  6.09x   image matches
+
+== sti_full: 194510 triangles, BVH build 0.036 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.273 s
+   1 thread(s)              0.261 s   speedup  1.00x   image matches
+   8 thread(s)              0.043 s   speedup  6.02x   image matches
+
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_16.csv
+
+== bench --threads 1,8 --runs 7 --tile 32 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_32.csv
+Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
+Benchmark: 800x600, tile 32px, median of 7 run(s), machine has 8 logical cores
+
+== sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.471 s
+   1 thread(s)              0.443 s   speedup  1.00x   image matches
+   8 thread(s)              0.074 s   speedup  6.02x   image matches
+
+== sti_full: 194510 triangles, BVH build 0.065 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.271 s
+   1 thread(s)              0.265 s   speedup  1.00x   image matches
+   8 thread(s)              0.060 s   speedup  4.38x   image matches
+
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_32.csv
+
+== bench --threads 1,8 --runs 7 --tile 64 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_64.csv
+Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
+Benchmark: 800x600, tile 64px, median of 7 run(s), machine has 8 logical cores
+
+== sphere_100000: 100488 triangles, BVH build 0.019 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.469 s
+   1 thread(s)              0.447 s   speedup  1.00x   image matches
+   8 thread(s)              0.085 s   speedup  5.25x   image matches
+
+== sti_full: 194510 triangles, BVH build 0.049 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.286 s
+   1 thread(s)              0.264 s   speedup  1.00x   image matches
+   8 thread(s)              0.059 s   speedup  4.50x   image matches
+
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_64.csv
+
+== bench --threads 1,8 --runs 7 --tile 128 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_128.csv
+Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
+Benchmark: 800x600, tile 128px, median of 7 run(s), machine has 8 logical cores
+
+== sphere_100000: 100488 triangles, BVH build 0.017 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.465 s
+   1 thread(s)              0.456 s   speedup  1.00x   image matches
+   8 thread(s)              0.099 s   speedup  4.63x   image matches
+
+== sti_full: 194510 triangles, BVH build 0.047 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.270 s
+   1 thread(s)              0.267 s   speedup  1.00x   image matches
+   8 thread(s)              0.103 s   speedup  2.59x   image matches
+
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_128.csv
+
+== bench --threads 1,8 --runs 7 --tile 256 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_256.csv
+Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
+Benchmark: 800x600, tile 256px, median of 7 run(s), machine has 8 logical cores
+
+== sphere_100000: 100488 triangles, BVH build 0.020 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.465 s
+   1 thread(s)              0.468 s   speedup  1.00x   image matches
+   8 thread(s)              0.193 s   speedup  2.43x   image matches
+
+== sti_full: 194510 triangles, BVH build 0.051 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+  BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
+  serial reference          0.282 s
+   1 thread(s)              0.269 s   speedup  1.00x   image matches
+   8 thread(s)              0.225 s   speedup  1.20x   image matches
+
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_256.csv
+== done Fri Dec 11 17:02:04 PST 2026
