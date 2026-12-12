@@ -1,7 +1,7 @@
 == machine
 Apple M1 Pro
 8
-Fri Dec 11 16:49:01 PST 2026
+Fri Dec 11 17:10:33 PST 2026
 
 == garage --fast --detail 10000 --no-bvh --out images/before_brute_force.png
 Loaded OBJ: 3432 vertices, 3432 normals, 3072 triangles
@@ -81,7 +81,7 @@ Loaded OBJ: 76 vertices, 76 normals, 94 triangles
 Loaded OBJ: 3050 vertices, 3050 normals, 2706 triangles
 Garage scene: 23328 car triangles + 408 prop triangles, 3 lights, 1 rays/pixel
 Rendering 1280x720 on 8 thread(s), 32px tiles...
-Render time: 85.171 s
+Render time: 82.255 s
 Saved images/before_brute_force.png
 
 == garage --fast --detail 10000 --out images/after_bvh.png
@@ -162,7 +162,7 @@ Loaded OBJ: 76 vertices, 76 normals, 94 triangles
 Loaded OBJ: 3050 vertices, 3050 normals, 2706 triangles
 Garage scene: 23328 car triangles + 408 prop triangles, 3 lights, 1 rays/pixel
 Rendering 1280x720 on 8 thread(s), 32px tiles...
-Render time: 1.680 s
+Render time: 1.570 s
 Saved images/after_bvh.png
 
 == garage --fast --out images/realism_before.png
@@ -243,7 +243,7 @@ Loaded OBJ: 181 vertices, 181 normals, 236 triangles
 Loaded OBJ: 5317 vertices, 5317 normals, 6706 triangles
 Garage scene: 219276 car triangles + 408 prop triangles, 3 lights, 1 rays/pixel
 Rendering 1280x720 on 8 thread(s), 32px tiles...
-Render time: 1.745 s
+Render time: 1.516 s
 Saved images/realism_before.png
 
 == garage --out images/realism_after.png
@@ -324,7 +324,7 @@ Loaded OBJ: 181 vertices, 181 normals, 236 triangles
 Loaded OBJ: 5317 vertices, 5317 normals, 6706 triangles
 Garage scene: 219276 car triangles + 408 prop triangles, 3 lights, 16 rays/pixel
 Rendering 1280x720 on 8 thread(s), 32px tiles...
-Render time: 58.814 s
+Render time: 53.751 s
 Saved images/realism_after.png
 
 == garage --size 1920x1080 --spp 64 --eye 3.4,1.5,4.4 --target -0.4,0.5,-0.4 --fov 42 --out images/hero.png
@@ -405,132 +405,132 @@ Loaded OBJ: 181 vertices, 181 normals, 236 triangles
 Loaded OBJ: 5317 vertices, 5317 normals, 6706 triangles
 Garage scene: 219276 car triangles + 408 prop triangles, 3 lights, 64 rays/pixel
 Rendering 1920x1080 on 8 thread(s), 32px tiles...
-Render time: 540.702 s
+Render time: 488.588 s
 Saved images/hero.png
 
-== bench --threads 1,8 --runs 7 --tile 4 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_4.csv
+== bench --threads 1,8 --runs 7 --tile 4 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_4.csv
 Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
 Benchmark: 800x600, tile 4px, median of 7 run(s), machine has 8 logical cores
 
 == sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.473 s
-   1 thread(s)              0.444 s   speedup  1.00x   image matches
-   8 thread(s)              0.114 s   speedup  3.88x   image matches
+  serial reference          0.468 s
+   1 thread(s)              0.450 s   speedup  1.00x   image matches
+   8 thread(s)              0.096 s   speedup  4.69x   image matches
 
-== sti_full: 194510 triangles, BVH build 0.061 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+== sti_full: 194510 triangles, BVH build 0.045 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.288 s
-   1 thread(s)              0.263 s   speedup  1.00x   image matches
-   8 thread(s)              0.047 s   speedup  5.56x   image matches
+  serial reference          0.274 s
+   1 thread(s)              0.257 s   speedup  1.00x   image matches
+   8 thread(s)              0.045 s   speedup  5.77x   image matches
 
-Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_4.csv
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_4.csv
 
-== bench --threads 1,8 --runs 7 --tile 8 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_8.csv
+== bench --threads 1,8 --runs 7 --tile 8 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_8.csv
 Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
 Benchmark: 800x600, tile 8px, median of 7 run(s), machine has 8 logical cores
 
-== sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+== sphere_100000: 100488 triangles, BVH build 0.017 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.471 s
-   1 thread(s)              0.438 s   speedup  1.00x   image matches
-   8 thread(s)              0.074 s   speedup  5.89x   image matches
+  serial reference          0.464 s
+   1 thread(s)              0.434 s   speedup  1.00x   image matches
+   8 thread(s)              0.090 s   speedup  4.85x   image matches
 
-== sti_full: 194510 triangles, BVH build 0.048 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+== sti_full: 194510 triangles, BVH build 0.043 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.291 s
-   1 thread(s)              0.259 s   speedup  1.00x   image matches
-   8 thread(s)              0.055 s   speedup  4.73x   image matches
+  serial reference          0.420 s
+   1 thread(s)              0.255 s   speedup  1.00x   image matches
+   8 thread(s)              0.042 s   speedup  6.09x   image matches
 
-Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_8.csv
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_8.csv
 
-== bench --threads 1,8 --runs 7 --tile 16 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_16.csv
+== bench --threads 1,8 --runs 7 --tile 16 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_16.csv
 Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
 Benchmark: 800x600, tile 16px, median of 7 run(s), machine has 8 logical cores
 
 == sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.468 s
-   1 thread(s)              0.435 s   speedup  1.00x   image matches
-   8 thread(s)              0.071 s   speedup  6.09x   image matches
+  serial reference          0.463 s
+   1 thread(s)              0.434 s   speedup  1.00x   image matches
+   8 thread(s)              0.070 s   speedup  6.19x   image matches
 
-== sti_full: 194510 triangles, BVH build 0.036 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+== sti_full: 194510 triangles, BVH build 0.038 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.273 s
-   1 thread(s)              0.261 s   speedup  1.00x   image matches
-   8 thread(s)              0.043 s   speedup  6.02x   image matches
+  serial reference          0.272 s
+   1 thread(s)              0.255 s   speedup  1.00x   image matches
+   8 thread(s)              0.053 s   speedup  4.86x   image matches
 
-Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_16.csv
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_16.csv
 
-== bench --threads 1,8 --runs 7 --tile 32 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_32.csv
+== bench --threads 1,8 --runs 7 --tile 32 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_32.csv
 Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
 Benchmark: 800x600, tile 32px, median of 7 run(s), machine has 8 logical cores
 
 == sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.471 s
-   1 thread(s)              0.443 s   speedup  1.00x   image matches
-   8 thread(s)              0.074 s   speedup  6.02x   image matches
+  serial reference          0.493 s
+   1 thread(s)              0.437 s   speedup  1.00x   image matches
+   8 thread(s)              0.073 s   speedup  6.02x   image matches
 
-== sti_full: 194510 triangles, BVH build 0.065 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+== sti_full: 194510 triangles, BVH build 0.043 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.271 s
-   1 thread(s)              0.265 s   speedup  1.00x   image matches
-   8 thread(s)              0.060 s   speedup  4.38x   image matches
+  serial reference          0.285 s
+   1 thread(s)              0.264 s   speedup  1.00x   image matches
+   8 thread(s)              0.049 s   speedup  5.38x   image matches
 
-Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_32.csv
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_32.csv
 
-== bench --threads 1,8 --runs 7 --tile 64 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_64.csv
+== bench --threads 1,8 --runs 7 --tile 64 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_64.csv
 Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
 Benchmark: 800x600, tile 64px, median of 7 run(s), machine has 8 logical cores
 
-== sphere_100000: 100488 triangles, BVH build 0.019 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+== sphere_100000: 100488 triangles, BVH build 0.018 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.469 s
-   1 thread(s)              0.447 s   speedup  1.00x   image matches
-   8 thread(s)              0.085 s   speedup  5.25x   image matches
+  serial reference          0.461 s
+   1 thread(s)              0.450 s   speedup  1.00x   image matches
+   8 thread(s)              0.075 s   speedup  6.03x   image matches
 
-== sti_full: 194510 triangles, BVH build 0.049 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+== sti_full: 194510 triangles, BVH build 0.040 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.286 s
-   1 thread(s)              0.264 s   speedup  1.00x   image matches
-   8 thread(s)              0.059 s   speedup  4.50x   image matches
+  serial reference          0.277 s
+   1 thread(s)              0.263 s   speedup  1.00x   image matches
+   8 thread(s)              0.057 s   speedup  4.63x   image matches
 
-Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_64.csv
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_64.csv
 
-== bench --threads 1,8 --runs 7 --tile 128 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_128.csv
+== bench --threads 1,8 --runs 7 --tile 128 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_128.csv
 Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
 Benchmark: 800x600, tile 128px, median of 7 run(s), machine has 8 logical cores
 
-== sphere_100000: 100488 triangles, BVH build 0.017 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+== sphere_100000: 100488 triangles, BVH build 0.019 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.465 s
-   1 thread(s)              0.456 s   speedup  1.00x   image matches
-   8 thread(s)              0.099 s   speedup  4.63x   image matches
+  serial reference          0.461 s
+   1 thread(s)              0.461 s   speedup  1.00x   image matches
+   8 thread(s)              0.093 s   speedup  4.96x   image matches
 
-== sti_full: 194510 triangles, BVH build 0.047 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+== sti_full: 194510 triangles, BVH build 0.042 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.270 s
-   1 thread(s)              0.267 s   speedup  1.00x   image matches
-   8 thread(s)              0.103 s   speedup  2.59x   image matches
+  serial reference          0.265 s
+   1 thread(s)              0.264 s   speedup  1.00x   image matches
+   8 thread(s)              0.103 s   speedup  2.57x   image matches
 
-Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_128.csv
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_128.csv
 
-== bench --threads 1,8 --runs 7 --tile 256 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_256.csv
+== bench --threads 1,8 --runs 7 --tile 256 --size 800x600 --tris 100000 --obj models/sti/full/all.obj --brute-max 0 --csv /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_256.csv
 Loaded OBJ: 143086 vertices, 143086 normals, 194510 triangles
 Benchmark: 800x600, tile 256px, median of 7 run(s), machine has 8 logical cores
 
-== sphere_100000: 100488 triangles, BVH build 0.020 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
+== sphere_100000: 100488 triangles, BVH build 0.017 s, per camera ray with the BVH: 26.6 box tests, 4.4 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.465 s
-   1 thread(s)              0.468 s   speedup  1.00x   image matches
-   8 thread(s)              0.193 s   speedup  2.43x   image matches
+  serial reference          0.473 s
+   1 thread(s)              0.458 s   speedup  1.00x   image matches
+   8 thread(s)              0.196 s   speedup  2.33x   image matches
 
-== sti_full: 194510 triangles, BVH build 0.051 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
+== sti_full: 194510 triangles, BVH build 0.053 s, per camera ray with the BVH: 19.7 box tests, 3.8 triangle tests ==
   BVH vs brute force at 64x48: 0 differing pixels (brute-force timing skipped above 0 triangles)
-  serial reference          0.282 s
-   1 thread(s)              0.269 s   speedup  1.00x   image matches
-   8 thread(s)              0.225 s   speedup  1.20x   image matches
+  serial reference          0.277 s
+   1 thread(s)              0.266 s   speedup  1.00x   image matches
+   8 thread(s)              0.224 s   speedup  1.19x   image matches
 
-Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.b3r0scn627/tile_256.csv
-== done Fri Dec 11 17:02:04 PST 2026
+Wrote /var/folders/dn/zkky8r4j00559k4878qhcj0c0000gn/T/tmp.SioOqGkJbO/tile_256.csv
+== done Fri Dec 11 17:22:34 PST 2026
