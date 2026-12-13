@@ -14,7 +14,6 @@ mod ray;
 mod render;
 mod scene;
 mod shape;
-mod sphere;
 mod texture;
 mod triangle;
 mod aabb;
@@ -23,28 +22,15 @@ mod bvh;
 use std::error::Error;
 use std::time::Instant;
 
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 
-use camera::Camera;
 use film::Film;
-use light::PointLight;
-use material::Material;
 use render::render_tiled;
-use scene::Scene;
-use sphere::Sphere;
-use texture::Texture;
 
-const WIDTH: u32 = 1024;
-const HEIGHT: u32 = 768;
 const DEFAULT_TILE: u32 = 32;
 
 const USAGE: &str = "\
 Usage:
-  renderer earth [--threads N] [--tile PX]
-      Render the textured Earth scene from the earlier assignment (needs
-      earth-map.jpg in the current folder) with N threads (default: all cores).
-      With no command, renderer runs `garage`.
-
   renderer bench [--threads 1,2,4,8] [--tris 1000,5000,10000]
                  [--obj a.obj,b.obj] [--size 400x300] [--runs 3]
                  [--tile 32] [--csv bench_results.csv] [--save] [--brute-max 20000]
@@ -69,6 +55,7 @@ Usage:
       --no-bvh tests every triangle (brute force), for before/after timing;
       use it with --fast --detail 10000 or it takes hours.
       --eye/--target/--fov set the camera (the explore viewer prints these).
+      With no command, renderer runs `garage`.
 
   renderer explore [--size 960x540] [--detail full] [--threads N]
       Interactive garage viewer. Fly the camera around with WASD + mouse,
@@ -76,49 +63,6 @@ Usage:
       a garage command (also saved to camera.txt), Enter to save a PNG.
 
 Always build with --release, e.g.  cargo run --release -- bench";
-
-fn make_scene() -> Scene {
-    // Black space background. Stars are generated in render.rs.
-    let mut scene = Scene::new(Vec3::ZERO);
-
-    // Load the Earth texture provided with the assignment.
-    let earth_texture =
-        Texture::load("earth-map.jpg").expect("Could not load earth-map.jpg");
-    let earth_texture_id = scene.add_texture(earth_texture);
-
-    // The texture supplies the diffuse color.
-    // Specular remains separate for the Phong highlight.
-    let earth_material = Material::new(
-        Vec3::ONE,
-        Vec3::new(0.28, 0.28, 0.28),
-        36.0,
-    );
-
-    let earth = Sphere::new(
-        Mat4::from_scale(Vec3::splat(1.4)),
-        earth_material,
-    )
-    .with_texture(earth_texture_id);
-
-    scene.add_shape(earth);
-
-    // Main white key light from the upper-left/front.
-    scene.add_light(PointLight::new(
-        Vec3::new(-3.2, 3.0, 4.5),
-        Vec3::ONE,
-        0.82,
-    ));
-
-    // Soft cool fill from the right/front.
-    // This keeps the night-side edge readable without flattening the sphere.
-    scene.add_light(PointLight::new(
-        Vec3::new(4.0, 0.8, 3.0),
-        Vec3::new(0.55, 0.68, 1.0),
-        0.20,
-    ));
-
-    scene
-}
 
 /// Tiny `--flag value` parser so we do not need an extra dependency.
 struct Args {
@@ -181,35 +125,6 @@ impl Args {
 
 fn all_cores() -> usize {
     std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
-}
-
-fn run_earth(args: &Args) -> Result<(), Box<dyn Error>> {
-    let threads = args.one("threads", all_cores())?;
-    let tile = args.one("tile", DEFAULT_TILE)?;
-
-    let scene = make_scene();
-    let aspect = WIDTH as f32 / HEIGHT as f32;
-
-    // Slightly farther back than the test render so the starfield is visible.
-    let camera = Camera::new(
-        Vec3::new(0.0, 0.1, 5.5),
-        Vec3::ZERO,
-        Vec3::Y,
-        aspect,
-        38.0,
-    );
-
-    let mut film = Film::new(WIDTH, HEIGHT);
-
-    println!("Rendering final textured Earth scene on {threads} thread(s), {tile}px tiles...");
-    let start = Instant::now();
-    render_tiled(&camera, &scene, &mut film, threads, tile);
-    println!("Render time: {:.3} s", start.elapsed().as_secs_f64());
-
-    film.save("earth_final.png")?;
-    println!("Saved earth_final.png");
-
-    Ok(())
 }
 
 fn parse_vec3(value: Option<&str>, default: Vec3, name: &str) -> Result<Vec3, String> {
@@ -339,7 +254,6 @@ fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse().map_err(|e| format!("{e}\n\n{USAGE}"))?;
 
     match args.command.as_str() {
-        "earth" => run_earth(&args),
         "bench" => run_bench(&args),
         "garage" => run_garage(&args),
         "explore" => run_explore(&args),

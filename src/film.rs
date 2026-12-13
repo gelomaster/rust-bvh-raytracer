@@ -31,7 +31,8 @@ impl Film {
         self.image.put_pixel(x, y, color);
     }
 
-    /// Gets the color of one pixel.
+    /// Gets the color of one pixel (used by the tests).
+    #[cfg(test)]
     pub fn get_pixel(&self, x: u32, y: u32) -> Rgb<u8> {
         *self.image.get_pixel(x, y)
     }

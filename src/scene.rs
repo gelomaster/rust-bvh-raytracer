@@ -10,7 +10,7 @@ use crate::texture::Texture;
 ///
 /// The defaults reproduce the original renderer exactly (one ray through
 /// each pixel center, hard shadows, no reflections, linear output), so the
-/// Earth scene, the benchmarks and the BVH checks are unchanged. The garage
+/// benchmarks and the BVH checks are unchanged. The garage
 /// hero render turns the extra features on.
 #[derive(Clone, Copy, Debug)]
 pub struct RenderSettings {

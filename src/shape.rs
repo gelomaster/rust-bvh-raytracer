@@ -9,7 +9,6 @@ pub struct HitRecord {
     pub point: Vec3,
     pub normal: Vec3,
     pub material: Material,
-    pub front_face: bool,
     pub u: f32,
     pub v: f32,
     pub texture_id: Option<usize>,
@@ -17,6 +16,9 @@ pub struct HitRecord {
 
 impl HitRecord {
     pub fn new(ray: &Ray, t: f32, point: Vec3, outward_normal: Vec3, material: Material) -> Self {
+        // Back faces: if the ray hits the back of the surface, flip the
+        // normal toward the ray so shading and the shadow-ray offset work on
+        // both sides (car panels are single-sided, open meshes).
         let front_face = ray.direction().dot(outward_normal) < 0.0;
 
         let normal = if front_face {
@@ -30,7 +32,6 @@ impl HitRecord {
             point,
             normal,
             material,
-            front_face,
             u: 0.0,
             v: 0.0,
             texture_id: None,
@@ -47,6 +48,9 @@ impl HitRecord {
         v: f32,
         texture_id: Option<usize>,
     ) -> Self {
+        // Back faces: if the ray hits the back of the surface, flip the
+        // normal toward the ray so shading and the shadow-ray offset work on
+        // both sides (car panels are single-sided, open meshes).
         let front_face = ray.direction().dot(outward_normal) < 0.0;
 
         let normal = if front_face {
@@ -60,7 +64,6 @@ impl HitRecord {
             point,
             normal,
             material,
-            front_face,
             u,
             v,
             texture_id,

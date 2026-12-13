@@ -68,14 +68,14 @@ ground plane, 32 px tiles, median of 5 runs, on an Apple M1 Pro laptop (8 cores:
 Raw data: [`results/bench_results_mac.csv`](results/bench_results_mac.csv),
 log: [`results/bench_log_mac.txt`](results/bench_log_mac.txt).
 
-| Scene | Triangles | BVH build | Brute force, 1 thread | BVH, 1 thread | BVH speedup | BVH, 4 threads | BVH, 8 threads | Thread speedup (8) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sphere | 960 | 0.0002 s | 5.22 s | 0.207 s | 25x | 0.055 s | 0.036 s | 5.8x |
-| Sphere | 10,200 | 0.002 s | 51.61 s | 0.320 s | 161x | 0.087 s | 0.061 s | 5.2x |
-| Sphere | 100,488 | 0.022 s | ~508 s (est.) | 0.439 s | ~1,160x (est.) | 0.115 s | 0.070 s | 6.3x |
-| Sphere | 1,002,000 | 0.243 s | ~85 min (est.) | 0.596 s | ~8,500x (est.) | 0.159 s | 0.112 s | 5.3x |
-| Integra (full) | 24,766 | 0.004 s | ~125 s (est.) | 0.169 s | ~740x (est.) | 0.048 s | 0.038 s | 4.4x |
-| STI (full) | 194,510 | 0.044 s | ~16 min (est.) | 0.278 s | ~3,500x (est.) | 0.076 s | 0.053 s | 5.2x |
+| Scene | Triangles | BVH build | Brute force, 1 thread | BVH, 1 thread | BVH speedup | BVH, 2 threads | BVH, 4 threads | BVH, 8 threads | Thread speedup (8) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sphere | 960 | 0.0002 s | 5.22 s | 0.207 s | 25x | 0.104 s | 0.055 s | 0.036 s | 5.8x |
+| Sphere | 10,200 | 0.002 s | 51.61 s | 0.320 s | 161x | 0.164 s | 0.087 s | 0.061 s | 5.2x |
+| Sphere | 100,488 | 0.022 s | ~508 s (est.) | 0.439 s | ~1,160x (est.) | 0.222 s | 0.115 s | 0.070 s | 6.3x |
+| Sphere | 1,002,000 | 0.243 s | ~85 min (est.) | 0.596 s | ~8,500x (est.) | 0.309 s | 0.159 s | 0.112 s | 5.3x |
+| Integra (full) | 24,766 | 0.004 s | ~125 s (est.) | 0.169 s | ~740x (est.) | 0.096 s | 0.048 s | 0.038 s | 4.4x |
+| STI (full) | 194,510 | 0.044 s | ~16 min (est.) | 0.278 s | ~3,500x (est.) | 0.142 s | 0.076 s | 0.053 s | 5.2x |
 
 Rows marked est. were not timed brute force on 1 thread: they scale the
 measured 10,200-triangle time linearly (51.61 s / 10,200 triangles = 5.06 ms
@@ -250,6 +250,29 @@ force image check at 64x48. Results go to the CSV (`--csv`), `--save` writes
 - Tests: `bvh_matches_brute_force_on_a_transformed_mesh` (polymesh.rs) and the
   tree tests in bvh.rs; `bench` checks every scene pixel for pixel.
 
+### Hard cases
+
+- **Back faces.** The car meshes are open, single-sided surfaces, so rays hit
+  the back of panels. `HitRecord::new` (`src/shape.rs`) flips the normal to
+  face the ray, so shading, shadow rays and reflections work from both sides.
+- **Degenerate triangles.** In `Triangle::hit` (`src/triangle.rs`,
+  Möller-Trumbore) a triangle with zero area, or one the ray runs parallel
+  to, has a determinant near zero (`a.abs() < 1e-6`) and is skipped instead of
+  dividing by zero. In the BVH such a triangle has a flat box, and the box
+  padding keeps it from being missed.
+- **The epsilon fix (shadow acne).** Shadow, reflection and ambient-occlusion
+  rays start 0.001 off the surface along the normal (`Scene::is_shadowed`,
+  `Scene::light_transmittance`,
+  `render::radiance_with`), and `Triangle::hit` ignores hits closer than
+  t = 0.001, so a surface never shadows or reflects itself. Rays through glass
+  start 0.001 on the far side instead.
+- **Floating point in the BVH.** Boxes are padded by a few ULPs (`Node::build` in `src/bvh.rs`)
+  and ties keep the lowest triangle index, so BVH and brute force agree pixel
+  for pixel (0 differing pixels in every `bench` scene).
+- **Total internal reflection** does not come up: glass is modeled as thin
+  (rays pass straight through without bending), with Schlick's Fresnel term
+  choosing between reflection and transmission.
+
 ### Garage hero scene (`src/garage.rs`, Angelo)
 
 ```sh
@@ -274,8 +297,8 @@ headlights, license plates, interior, rims, tires) are in
 transparent texels in badges and grille mesh cut holes in the surface.
 
 The hero render (`garage::hero_settings`) turns on distributed ray tracing
-features (Cook, Porter and Carpenter) that the Earth scene and the benchmarks
-leave off (`scene::RenderSettings`, defaults = original renderer):
+features (Cook, Porter and Carpenter) that the benchmarks leave off
+(`scene::RenderSettings`, defaults = original renderer):
 
 - **Antialiasing:** 16 jittered rays per pixel (`--spp`, rounded down to a square).
 - **Soft shadows:** the lights are rectangles (`PointLight::area`): a long one
@@ -408,6 +431,11 @@ see-through now.
    Metrics." *SIGGRAPH '97*, 1997. https://doi.org/10.1145/258734.258849
    Used for: the decimated 10k/50k car meshes (via the `fast-simplification`
    package in `tools/convert_car.py`).
+8. T. Möller and B. Trumbore. "Fast, Minimum Storage Ray-Triangle
+   Intersection." *Journal of Graphics Tools* 2(1), 1997.
+   https://doi.org/10.1080/10867651.1997.10487468
+   Used for: `Triangle::hit`, including the near-zero determinant test that
+   skips degenerate triangles and rays parallel to a triangle.
 
 ## Third-party assets
 
