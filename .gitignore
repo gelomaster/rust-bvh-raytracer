@@ -4,3 +4,5 @@ target/
 !models/*/textures/*.png
 !images/*.png
 __pycache__/
+/bench_results.csv
+camera.txt

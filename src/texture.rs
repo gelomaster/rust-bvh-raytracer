@@ -1,64 +1,26 @@
-use glam::{Vec3, Vec4};
+use glam::Vec4;
 use image::RgbaImage;
 use std::path::Path;
 
 #[derive(Debug)]
 pub struct Texture {
+    /// A color texture for a mesh (the car parts): sRGB colors converted to
+    /// linear light, OBJ texture coordinates, repeating.
     image: RgbaImage,
-    /// True for mesh color textures (the car parts): sRGB colors converted
-    /// to linear light, OBJ texture coordinates, repeating. False for the
-    /// Earth map, which keeps its original sampling.
-    mesh: bool,
 }
 
 impl Texture {
-    pub fn load<P: AsRef<Path>>(filename: P) -> Result<Self, image::ImageError> {
-        let image = image::open(filename)?.to_rgba8();
-
-        println!("Loaded texture: {} x {}", image.width(), image.height());
-
-        Ok(Self { image, mesh: false })
-    }
-
     /// Loads a color texture for a mesh (sRGB file, used in linear space).
     pub fn load_srgb<P: AsRef<Path>>(filename: P) -> Result<Self, image::ImageError> {
         let image = image::open(filename)?.to_rgba8();
-        Ok(Self { image, mesh: true })
-    }
-
-    pub fn is_mesh_texture(&self) -> bool {
-        self.mesh
-    }
-
-    pub fn sample(&self, u: f32, v: f32) -> Vec3 {
-        let width = self.image.width();
-        let height = self.image.height();
-
-        // Wrap around horizontally and clamp at the poles vertically.
-        let u = u.rem_euclid(1.0);
-        let v = v.clamp(0.0, 1.0);
-
-        let x = (u * (width - 1) as f32).round() as u32;
-        let y = (v * (height - 1) as f32).round() as u32;
-
-        let pixel = self.image.get_pixel(x, y);
-
-        Vec3::new(
-            pixel[0] as f32 / 255.0,
-            pixel[1] as f32 / 255.0,
-            pixel[2] as f32 / 255.0,
-        )
+        Ok(Self { image })
     }
 
     fn texel(&self, x: i64, y: i64) -> Vec4 {
         let (w, h) = (self.image.width() as i64, self.image.height() as i64);
         let p = self.image.get_pixel(x.rem_euclid(w) as u32, y.rem_euclid(h) as u32);
         let c = Vec4::new(p[0] as f32, p[1] as f32, p[2] as f32, p[3] as f32) / 255.0;
-        if self.mesh {
-            Vec4::new(srgb_to_linear(c.x), srgb_to_linear(c.y), srgb_to_linear(c.z), c.w)
-        } else {
-            c
-        }
+        Vec4::new(srgb_to_linear(c.x), srgb_to_linear(c.y), srgb_to_linear(c.z), c.w)
     }
 
     /// Bilinear sample with OBJ texture coordinates (v = 0 at the bottom of

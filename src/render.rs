@@ -10,13 +10,10 @@ use crate::shape::HitRecord;
 
 /// Base color (linear RGB) and alpha of the surface at the hit point.
 /// Car parts multiply their material color by the texture (like glTF's
-/// baseColorFactor * baseColorTexture). The Earth texture replaces the color.
+/// baseColorFactor * baseColorTexture).
 pub fn surface_color(hit: &HitRecord, scene: &Scene) -> Vec4 {
     match hit.texture_id {
-        Some(id) if scene.textures[id].is_mesh_texture() => {
-            hit.material.diffuse.extend(1.0) * scene.textures[id].sample_rgba(hit.u, hit.v)
-        }
-        Some(id) => scene.textures[id].sample(hit.u, hit.v).extend(1.0),
+        Some(id) => hit.material.diffuse.extend(1.0) * scene.textures[id].sample_rgba(hit.u, hit.v),
         None => hit.material.diffuse.extend(1.0),
     }
 }
@@ -38,8 +35,8 @@ pub fn shade_pixel_with(hit: &HitRecord, scene: &Scene, camera_position: Vec3, s
     // Non-textured objects keep using Material.diffuse.
     let diffuse_color = surface_color(hit, scene).truncate();
 
-    // A small ambient contribution keeps some texture detail visible
-    // on the darker side of the Earth.
+    // A small ambient term keeps surfaces facing away from every light
+    // from going fully black.
     let mut final_color = diffuse_color * 0.08;
 
     let view_direction = (camera_position - hit.point).normalize();

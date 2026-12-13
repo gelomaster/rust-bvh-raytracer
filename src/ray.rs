@@ -1,4 +1,4 @@
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 use std::fmt;
 
 pub struct Ray {
@@ -23,7 +23,10 @@ impl Ray {
         self.origin + self.direction * t
     }
 
-    pub fn transform(&self, matrix: Mat4) -> Ray {
+    /// Moves the ray into another space (only the tests use it; meshes
+    /// transform rays themselves in `PolyMesh::hit`).
+    #[cfg(test)]
+    pub fn transform(&self, matrix: glam::Mat4) -> Ray {
         Ray::new(
             matrix.transform_point3(self.origin),
             matrix.transform_vector3(self.direction),
@@ -86,7 +89,7 @@ mod tests {
     fn test_translate_ray() {
         let ray = Ray::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0));
 
-        let translation = Mat4::from_translation(Vec3::new(5.0, 0.0, 0.0));
+        let translation = glam::Mat4::from_translation(Vec3::new(5.0, 0.0, 0.0));
 
         let transformed = ray.transform(translation);
 
