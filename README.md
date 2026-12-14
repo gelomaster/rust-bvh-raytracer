@@ -5,7 +5,7 @@ multithreading for our Rust ray tracer, measured on scenes from 1k to 1M
 triangles, with a hero image of a 2020 Subaru WRX STI and a 2000 Acura
 Integra in a garage.
 
-**Video:** _link to be added_ · **Poster:** [`poster/poster.pdf`](poster/poster.pdf) (source: [`poster/poster.pptx`](poster/poster.pptx))
+**Video:** [youtu.be/-gQyArHCw0k](https://youtu.be/-gQyArHCw0k) · **Poster:** [`poster/poster.pdf`](poster/poster.pdf) (source: [`poster/poster.pptx`](poster/poster.pptx))
 
 ![Hero image](images/hero.png)
 
@@ -50,7 +50,7 @@ Needs Rust (stable, edition 2024). Always use `--release`; debug builds are 10-5
 git clone https://github.com/gelomaster/rust-bvh-raytracer
 cd rust-bvh-raytracer
 cargo test --release                      # unit tests, incl. BVH == brute force
-cargo run --release -- garage --out hero.png   # hero image, ~1 min at 1280x720
+cargo run --release -- garage --out garage.png # garage scene, ~1 min at 1280x720 (hero command below)
 cargo run --release -- bench              # thread / triangle benchmark
 cargo run --release -- explore            # fly the camera around the garage live
 cargo run --release -- help               # every command and flag
@@ -118,8 +118,9 @@ larger mesh.
   8 threads give 4.4-6.3x rather than 8x because 2 of the M1 Pro's 8 cores are
   slower efficiency cores and the threads share memory bandwidth. Every
   thread count produces the same image as the single-threaded reference.
-- Brute force above 20,000 triangles is estimated rather than timed (see
-  above); those scenes are still checked BVH == brute force at 64x48.
+- In the 1-thread table, brute force above 20,000 triangles is estimated
+  (see above); the 8-thread table measures it all the way to 1M, and every
+  scene is checked BVH == brute force.
 
 ![BVH vs brute force](images/bench_bvh_vs_brute.png)
 ![Work per ray](images/bench_ray_cost.png)
@@ -139,17 +140,22 @@ as the default.
 On the hero scene, the BVH takes the garage with 10k-triangle cars
 (`garage --fast --detail 10000`, 1280x720, 1 ray per pixel, 8 threads) from
 82.3 s with brute force to 1.57 s with the BVH (52x), with identical pixels.
-This scene gains less than the 1M sphere because its cars only have 23,736
-triangles; the speedup grows with the triangle count.
+This scene gains less than the 1M sphere because its cars only have 23,328
+triangles (23,736 with the garage props); the speedup grows with the triangle
+count.
 
-For the full hero image (1920x1080, 64 rays per pixel, 219,276 triangles) the
+For the full hero image (1920x1080, 64 rays per pixel, 219,276 car triangles) the
 BVH render took 8.1 min (488.6 s). We did not run it brute force. Brute-force
 time grows in step with the triangle count (10x the triangles took 10x the
-time above), and the full cars have 9.3x the triangles of the 10k cars, so the
-1-ray garage would take about 761 s brute force, while the BVH renders it in
+time above), and the full-detail scene has 9.3x the triangles of the 10k
+scene (219,684 vs 23,736, counting the 408 prop triangles), so the
+1-ray garage would take about 761 s brute force on 8 threads, while the BVH renders it in
 1.52 s (no slower than the 10k cars). That is about 500x, so the hero image
 would take roughly **3 days** brute force on the same laptop (an estimate, not
-a measurement).
+a measurement). On 1 thread, as the original renderer ran, brute force is
+about 5.8x slower than on 8 (51.6 s vs 8.95 s at 10,200 triangles in
+`results/bench_results_mac.csv`), so one 1-ray 1280x720 frame of the
+full-detail garage would take about 74 min (761 s x 5.8, also an estimate).
 
 ## Images
 
@@ -159,7 +165,7 @@ All images are full resolution in `images/`, rendered by the commands in
 | | |
 |---|---|
 | ![Start of project](images/before_brute_force.png) | ![End of project](images/realism_after.png) |
-| **Start of project:** brute force, 1 ray per pixel, hard shadows, low-poly 10k cars (23,736 triangles): 82.3 s | **End of project:** BVH and distributed ray tracing, full-detail cars (219,276 triangles), 16 rays per pixel, soft shadows, reflections, glass: 53.8 s. Same camera, 1280x720, 8-core M1 Pro |
+| **Start of project:** brute force, 1 ray per pixel, hard shadows, low-poly 10k cars (23,328 triangles): 82.3 s | **End of project:** BVH and distributed ray tracing, full-detail cars (219,276 triangles), 16 rays per pixel, soft shadows, reflections, glass: 53.8 s. Same camera, 1280x720, 8-core M1 Pro |
 
 | | | |
 |---|---|---|
@@ -179,7 +185,7 @@ by `tools/draw_bvh.py`. A ray that misses a box skips every triangle inside it.
 | | |
 |---|---|
 | ![Before](images/before_brute_force.png) | ![After](images/after_bvh.png) |
-| **Before:** brute force, 82.3 s (1280x720, 1 ray per pixel, 23,736 triangles, 8 threads) | **After:** BVH, 1.57 s (52x faster), same camera, identical pixels |
+| **Before:** brute force, 82.3 s (1280x720, 1 ray per pixel, 23,328 car triangles, 8 threads) | **After:** BVH, 1.57 s (52x faster), same camera, identical pixels |
 
 | | |
 |---|---|
@@ -257,7 +263,7 @@ force image check at 64x48. Results go to the CSV (`--csv`), `--save` writes
   face the ray, so shading, shadow rays and reflections work from both sides.
 - **Degenerate triangles.** In `Triangle::hit` (`src/triangle.rs`,
   Möller-Trumbore) a triangle with zero area, or one the ray runs parallel
-  to, has a determinant near zero (`a.abs() < 1e-6`) and is skipped instead of
+  to, has a determinant near zero (`a.abs() < 0.000001`) and is skipped instead of
   dividing by zero. In the BVH such a triangle has a flat box, and the box
   padding keeps it from being missed.
 - **The epsilon fix (shadow acne).** Shadow, reflection and ambient-occlusion
@@ -321,7 +327,7 @@ matches the single-threaded one exactly (tested in `render.rs`).
 | `--detail` | STI triangles | Integra triangles |
 |---|---|---|
 | `10000` | 13,093 | 10,235 |
-| `50000` | 50,060 | 24,766 (full; no 50k version) |
+| `50000` | 50,004 | 24,766 (full; no 50k version) |
 | `full` (default) | 194,510 | 24,766 |
 
 `models/<car>/<detail>/all.obj` is the whole car as one untextured mesh, for
