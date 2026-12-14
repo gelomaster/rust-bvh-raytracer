@@ -5,7 +5,7 @@ multithreading for our Rust ray tracer, measured on scenes from 1k to 1M
 triangles, with a hero image of a 2020 Subaru WRX STI and a 2000 Acura
 Integra in a garage.
 
-**Video:** _link to be added_ · **Poster:** [`poster/poster.pdf`](poster/poster.pdf) (source: [`poster/poster.pptx`](poster/poster.pptx))
+**Video:** [youtu.be/-gQyArHCw0k](https://youtu.be/-gQyArHCw0k) · **Poster:** [`poster/poster.pdf`](poster/poster.pdf) (source: [`poster/poster.pptx`](poster/poster.pptx))
 
 ![Hero image](images/hero.png)
 
